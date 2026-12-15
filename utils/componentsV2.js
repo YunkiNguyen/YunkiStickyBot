@@ -342,7 +342,7 @@ export function buildContainerPayload(spec, options = {}) {
     }
   });
 
-  // Ảnh ở giữa (giống ảnh 1: BẢNG GIÁ COZY SÌ TO)
+  // Ảnh ở giữa (giống ảnh 1: Bảng giá)
   if (gallery && imagePosition === "middle") {
     container.addMediaGalleryComponents(gallery);
   }
@@ -371,7 +371,7 @@ export function buildContainerPayload(spec, options = {}) {
     container.addActionRowComponents(selectRow);
   }
 
-  // Ảnh ở cuối (giống ảnh 2: TUYỂN NHÂN VIÊN / COZY STAFF)
+  // Ảnh ở cuối (giống ảnh 2: Tuyển nhân viên)
   if (gallery && imagePosition === "bottom") {
     container.addMediaGalleryComponents(gallery);
   }

@@ -104,7 +104,7 @@ export function buildTextContentModal({
     .setStyle(TextInputStyle.Short)
     .setMaxLength(256)
     .setRequired(false)
-    .setPlaceholder("Ví dụ: ### 🛒 BẢNG GIÁ COZY SÌ TO");
+    .setPlaceholder("Ví dụ: ### 🛒 BẢNG GIÁ YUNKI STORE");
 
   if (titleValue) {
     titleInput.setValue(String(titleValue).slice(0, 256));
@@ -128,7 +128,7 @@ export function buildTextContentModal({
     .setStyle(TextInputStyle.Short)
     .setMaxLength(300)
     .setRequired(false)
-    .setPlaceholder("Ví dụ: JD X COZY - https://discord.gg/jdstore");
+    .setPlaceholder("Ví dụ: YUNKI STORE - https://discord.gg/your-server");
 
   if (footerValue) {
     footerInput.setValue(String(footerValue).slice(0, 300));

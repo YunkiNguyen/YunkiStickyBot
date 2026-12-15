@@ -48,13 +48,13 @@ test("buildContainerPayload supports top, middle, and bottom image layouts + sel
   const middlePayload = buildContainerPayload(
     {
       color: "#FFFFFF",
-      title: "### 🛒 BẢNG GIÁ COZY SÌ TO",
+      title: "### 🛒 BẢNG GIÁ YUNKI STORE",
       divider: true,
       content: "• Mục 1\n• Mục 2",
       image: "https://example.com/banner.png",
       imagePosition: "middle",
-      footer: "JD X COZY - https://discord.gg/jdstore",
-      buttons: [{ type: "link", label: "Mua hàng tại đây", url: "https://discord.gg/jdstore" }],
+      footer: "YUNKI STORE - https://discord.gg/your-server",
+      buttons: [{ type: "link", label: "Mua hàng tại đây", url: "https://discord.gg/your-server" }],
       select: {
         placeholder: "Chọn gì chọn nhanh đi ><",
         options: [{ label: "Nitro", value: "nitro", description: "Giá ưu đãi" }]
