@@ -8,13 +8,13 @@ export const MESSAGE_PRESETS = {
     title: "## 🎄 CHÚC MỪNG GIÁNG SINH & CHÀO THÁNG CUỐI NĂM 2026 ✨",
     content:
       "> ❄️ Vậy là chỉ còn vài ngày nữa thôi, chúng ta sẽ cùng nhau khép lại hành trình **năm 2026** đầy kỷ niệm!\n\n" +
-      "🎁 **Chúc tất cả mọi người:**\n" +
+      "🎁 **Chúc tất cả tín đồ:**\n" +
       "✦ Một mùa **Giáng Sinh an lành, ấm áp** bên gia đình, người thương và bạn bè.\n" +
       "✦ Có những ngày cuối năm **thật nhiều niềm vui, tiếng cười** và thật trọn vẹn.\n" +
       "✦ Gác lại mọi bộn bề, mệt mỏi của năm cũ để nạp đầy năng lượng tích cực.\n" +
       "✦ Mọi dự định còn dang dở trong **tháng 12/2026** đều hoàn thành suôn sẻ, rực rỡ!\n" +
       "---\n" +
-      "💖 Cảm ơn mọi người đã luôn đồng hành, gắn bó và tạo nên thật nhiều khoảnh khắc tuyệt vời cùng nhau suốt năm 2026 vừa qua. Chúc cả nhà mình một tháng cuối năm thật hạnh phúc và đáng nhớ nhé! ⛄🔔",
+      "💖 Cảm ơn các tín đồ đã luôn đồng hành, gắn bó và tạo nên thật nhiều khoảnh khắc tuyệt vời cùng nhau suốt năm 2026 vừa qua. Chúc cả server mình một tháng cuối năm thật hạnh phúc và đáng nhớ! ⛄🔔",
     footer: "-# 🎅 Merry Christmas & Happy December 2026 ✨"
   },
 
