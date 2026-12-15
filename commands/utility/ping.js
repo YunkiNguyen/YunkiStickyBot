@@ -3,6 +3,7 @@ import {
   EmbedBuilder
 } from "discord.js";
 import { brandFooter } from "../../config.js";
+import { formatUptime } from "../../utils/duration.js";
 
 export default {
   data: new SlashCommandBuilder()
@@ -19,50 +20,7 @@ export default {
     const apiPing =
       Math.round(client.ws.ping);
 
-    const uptimeSeconds =
-      Math.floor(process.uptime());
-
-    const days =
-      Math.floor(
-        uptimeSeconds / 86400
-      );
-
-    const hours =
-      Math.floor(
-        (uptimeSeconds % 86400) / 3600
-      );
-
-    const minutes =
-      Math.floor(
-        (uptimeSeconds % 3600) / 60
-      );
-
-    const seconds =
-      uptimeSeconds % 60;
-
-    const uptimeParts = [];
-
-    if (days) {
-      uptimeParts.push(`${days}d`);
-    }
-
-    if (hours) {
-      uptimeParts.push(`${hours}h`);
-    }
-
-    if (minutes) {
-      uptimeParts.push(`${minutes}m`);
-    }
-
-    if (
-      seconds ||
-      uptimeParts.length === 0
-    ) {
-      uptimeParts.push(`${seconds}s`);
-    }
-
-    const uptime =
-      uptimeParts.join(" ");
+    const uptime = formatUptime(process.uptime());
 
     const memory =
       (

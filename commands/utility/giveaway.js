@@ -20,25 +20,12 @@ import {
   fetchReactionUserIds
 } from "../../utils/giveawayService.js";
 import { parseDuration } from "../../utils/duration.js";
+import { createInteractionDeduper } from "../../utils/interaction.js";
 
 const MAX_DURATION_MS = 365 * 24 * 60 * 60 * 1000;
 const MIN_DURATION_MS = 10_000;
 
-const processedInteractions = new Set();
-const MAX_INTERACTION_CACHE = 5000;
-
-function markInteraction(id) {
-  if (processedInteractions.has(id)) return false;
-
-  processedInteractions.add(id);
-
-  if (processedInteractions.size > MAX_INTERACTION_CACHE) {
-    const first = processedInteractions.values().next().value;
-    if (first) processedInteractions.delete(first);
-  }
-
-  return true;
-}
+const markInteraction = createInteractionDeduper(5000);
 
 function belongsToGuild(giveaway, guildId) {
   return !giveaway.guildId || giveaway.guildId === guildId;

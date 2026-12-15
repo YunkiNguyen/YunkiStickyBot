@@ -1,9 +1,9 @@
 import {
   Client,
   Collection,
-  GatewayIntentBits,
   Events,
-  MessageFlags
+  GatewayIntentBits,
+  Options
 } from "discord.js";
 import { getVoiceConnection, VoiceConnectionStatus } from "@discordjs/voice";
 
@@ -11,7 +11,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import http from "http";
-import { fileURLToPath, pathToFileURL } from "url";
+import { fileURLToPath } from "url";
 
 import {
   joinSavedVoiceChannel,
@@ -23,19 +23,38 @@ import { resumeGiveaways } from "./utils/giveawayService.js";
 import { DATA_DIR } from "./utils/jsonStore.js";
 import { describeHealth, describeLiveness } from "./utils/health.js";
 import { cmdlineLooksLikeBot, readProcessCmdline } from "./utils/processLock.js";
+import { collectCommandModules } from "./utils/commandLoader.js";
+import { replyEphemeral } from "./utils/interaction.js";
+import {
+  clearStickyRuntime,
+  handleStickyMessageCreate
+} from "./utils/stickyService.js";
+import {
+  handleMessageStudioButton,
+  handleMessageStudioModal,
+  handleMessageStudioSelect
+} from "./handlers/messageStudio.js";
 
 // =====================================================
-// PATH
+// PATH & ENV
 // =====================================================
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+const envFile = path.join(__dirname, ".env");
+if (typeof process.loadEnvFile === "function" && fs.existsSync(envFile)) {
+  try {
+    process.loadEnvFile(envFile);
+  } catch {}
+}
+
 // =====================================================
 // CONFIG
 // =====================================================
 
-const PORT = Number(process.env.PORT) || 3001;
+const PORT = Number(process.env.PORT || process.env.SERVER_PORT) || 3001;
+const HEALTH_ENABLED = process.env.DISABLE_HEALTH_SERVER !== "1";
 
 // =====================================================
 // PROCESS LOCK - YUNKI BOT
@@ -151,7 +170,7 @@ function releaseProcessLock() {
 acquireProcessLock();
 process.once("exit", releaseProcessLock);
 
-if (!process.env.DATA_DIR) {
+if (!process.env.DATA_DIR && process.env.REPL_ID) {
   console.warn("");
   console.warn("CẢNH BÁO: chưa đặt DATA_DIR.");
   console.warn(`Dữ liệu đang nằm ở ${DATA_DIR} và có thể mất khi publish lại.`);
@@ -162,6 +181,7 @@ if (!process.env.DATA_DIR) {
 }
 
 let discordReady = false;
+let shuttingDown = false;
 
 process.on("unhandledRejection", (reason) => {
   console.error("UNHANDLED REJECTION:", reason);
@@ -172,70 +192,117 @@ process.on("uncaughtException", (error) => {
   releaseProcessLock();
   process.exit(1);
 });
-process.once("SIGINT", () => {
-  console.log("\nSHUTTING DOWN YUNKI BOT...");
-  releaseProcessLock();
-  process.exit(0);
-});
-process.once("SIGTERM", () => {
-  console.log("\nTERMINATING YUNKI BOT...");
-  releaseProcessLock();
-  process.exit(0);
-});
+
+function shutdownGracefully(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+
+  console.log(`\n${signal}: SHUTTING DOWN YUNKI BOT...`);
+  clearStickyRuntime();
+
+  const forceExitTimer = setTimeout(() => {
+    releaseProcessLock();
+    process.exit(0);
+  }, 4_000);
+  forceExitTimer.unref?.();
+
+  Promise.allSettled([
+    new Promise(resolve => {
+      if (healthServer?.listening) {
+        healthServer.close(() => resolve());
+      } else {
+        resolve();
+      }
+    }),
+    typeof client !== "undefined" ? client.destroy() : Promise.resolve()
+  ]).finally(() => {
+    clearTimeout(forceExitTimer);
+    releaseProcessLock();
+    process.exit(0);
+  });
+}
+
+process.once("SIGINT", () => shutdownGracefully("SIGINT"));
+process.once("SIGTERM", () => shutdownGracefully("SIGTERM"));
 
 // =====================================================
 // HEALTH SERVER
 // =====================================================
 
-const healthServer = http.createServer((req, res) => {
-  const url = req.url?.split("?")[0];
+const healthServer = HEALTH_ENABLED
+  ? http.createServer((req, res) => {
+      const url = req.url?.split("?")[0];
 
-  if (url === "/live") {
-    const live = describeLiveness();
-    res.writeHead(live.statusCode, {
-      "Content-Type": "text/plain; charset=utf-8"
-    });
-    res.end(live.body);
-    return;
-  }
+      if (url === "/live") {
+        const live = describeLiveness();
+        res.writeHead(live.statusCode, {
+          "Content-Type": "text/plain; charset=utf-8"
+        });
+        res.end(live.body);
+        return;
+      }
 
-  if (url === "/" || url === "/healthz" || url === "/ready") {
-    const health = describeHealth(discordReady);
-    res.writeHead(health.statusCode, {
-      "Content-Type": "text/plain; charset=utf-8"
-    });
-    res.end(health.body);
-    return;
-  }
+      if (url === "/" || url === "/healthz" || url === "/ready") {
+        const health = describeHealth(discordReady);
+        res.writeHead(health.statusCode, {
+          "Content-Type": "text/plain; charset=utf-8"
+        });
+        res.end(health.body);
+        return;
+      }
 
-  res.writeHead(404, {
-    "Content-Type": "text/plain; charset=utf-8"
+      res.writeHead(404, {
+        "Content-Type": "text/plain; charset=utf-8"
+      });
+      res.end("Not Found");
+    })
+  : null;
+
+if (healthServer) {
+  healthServer.on("error", (error) => {
+    console.error("HEALTH SERVER ERROR:");
+    console.error(error);
+    if (error.code === "EADDRINUSE") {
+      console.error(`Port ${PORT} đang được sử dụng.`);
+    }
   });
-  res.end("Not Found");
-});
 
-healthServer.on("error", (error) => {
-  console.error("HEALTH SERVER ERROR:");
-  console.error(error);
-  if (error.code === "EADDRINUSE") {
-    console.error(`Port ${PORT} đang được sử dụng.`);
-  }
-});
-
-healthServer.listen(PORT, "0.0.0.0", () => {
-  console.log(`HEALTH SERVER: http://0.0.0.0:${PORT}`);
-});
+  healthServer.listen(PORT, "0.0.0.0", () => {
+    console.log(`HEALTH SERVER: http://0.0.0.0:${PORT}`);
+  });
+}
 
 // =====================================================
-// CLIENT
+// CLIENT (tối ưu RAM chạy 24/7 với cache limits & sweepers)
 // =====================================================
 
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildVoiceStates
+    GatewayIntentBits.GuildVoiceStates,
+    GatewayIntentBits.GuildMessages
   ],
-  allowedMentions: { parse: ["users"], repliedUser: false }
+  allowedMentions: { parse: ["users"], repliedUser: false },
+  makeCache: Options.cacheWithLimits({
+    ...Options.DefaultMakeCacheSettings,
+    MessageManager: 40,
+    ReactionManager: 20,
+    GuildBanManager: 0,
+    GuildInviteManager: 0,
+    GuildScheduledEventManager: 0,
+    PresenceManager: 0
+  }),
+  sweepers: {
+    ...Options.DefaultSweeperSettings,
+    messages: {
+      interval: 1800,
+      lifetime: 900
+    },
+    threads: {
+      interval: 3600,
+      lifetime: 3600
+    }
+  }
 });
 
 client.commands = new Collection();
@@ -250,36 +317,22 @@ async function loadCommands(directory) {
     return;
   }
 
-  const entries = fs.readdirSync(directory, { withFileTypes: true });
+  let modules = [];
+  try {
+    modules = await collectCommandModules(directory);
+  } catch (error) {
+    console.error("FAILED TO SCAN COMMANDS DIRECTORY", error);
+    return;
+  }
 
-  for (const entry of entries) {
-    const fullPath = path.join(directory, entry.name);
-
-    if (entry.isDirectory()) {
-      await loadCommands(fullPath);
+  for (const { fullPath, command } of modules) {
+    if (!command || !command.data || !command.execute) {
+      console.log(`INVALID COMMAND: ${fullPath}`);
       continue;
     }
 
-    if (!entry.name.endsWith(".js") || entry.name.startsWith("_")) {
-      continue;
-    }
-
-    try {
-      const fileUrl = pathToFileURL(fullPath).href;
-      const commandModule = await import(fileUrl);
-      const command = commandModule.default;
-
-      if (!command || !command.data || !command.execute) {
-        console.log(`INVALID COMMAND: ${fullPath}`);
-        continue;
-      }
-
-      client.commands.set(command.data.name, command);
-      console.log(`LOADED COMMAND: /${command.data.name}`);
-    } catch (error) {
-      console.error(`FAILED TO LOAD: ${fullPath}`);
-      console.error(error);
-    }
+    client.commands.set(command.data.name, command);
+    console.log(`LOADED COMMAND: /${command.data.name}`);
   }
 }
 
@@ -389,22 +442,69 @@ client.on(Events.Warn, (message) => {
 });
 
 // =====================================================
+// STICKY MESSAGES
+// =====================================================
+
+client.on(Events.MessageCreate, (message) => {
+  try {
+    handleStickyMessageCreate(message, client);
+  } catch (error) {
+    console.error("STICKY MESSAGE CREATE ERROR:", error);
+  }
+});
+
+// =====================================================
 // INTERACTION HANDLER
 // =====================================================
 
 client.on(Events.InteractionCreate, async (interaction) => {
+  if (interaction.isAutocomplete()) {
+    const command = client.commands.get(interaction.commandName);
+    if (command?.autocomplete) {
+      try {
+        await command.autocomplete(interaction, client);
+      } catch (error) {
+        console.error(`AUTOCOMPLETE ERROR: /${interaction.commandName}`, error);
+      }
+    }
+    return;
+  }
+
+  if (interaction.isStringSelectMenu()) {
+    try {
+      await handleMessageStudioSelect(interaction);
+    } catch (error) {
+      console.error("SELECT MENU ERROR:", error);
+    }
+    return;
+  }
+
+  if (interaction.isButton()) {
+    try {
+      await handleMessageStudioButton(interaction);
+    } catch (error) {
+      console.error("BUTTON INTERACTION ERROR:", error);
+    }
+    return;
+  }
+
+  if (interaction.isModalSubmit()) {
+    try {
+      await handleMessageStudioModal(interaction, client);
+    } catch (error) {
+      console.error("MODAL SUBMIT ERROR:", error);
+      await replyEphemeral(interaction, "❌ Đã xảy ra lỗi khi xử lý biểu mẫu.").catch(() => {});
+    }
+    return;
+  }
+
   if (!interaction.isChatInputCommand()) return;
 
   const command = client.commands.get(interaction.commandName);
 
   if (!command) {
     console.log(`COMMAND NOT FOUND: /${interaction.commandName}`);
-    try {
-      await interaction.reply({
-        content: "❌ Command này chưa được tải.",
-        flags: MessageFlags.Ephemeral
-      });
-    } catch {}
+    await replyEphemeral(interaction, "❌ Command này chưa được tải.").catch(() => {});
     return;
   }
 
@@ -418,18 +518,10 @@ client.on(Events.InteractionCreate, async (interaction) => {
     console.error(`COMMAND ERROR: /${interaction.commandName}`);
     console.error(error);
 
-    const errorMessage = "❌ Đã xảy ra lỗi khi thực hiện command.";
-
-    try {
-      if (interaction.replied || interaction.deferred) {
-        await interaction.followUp({ content: errorMessage, flags: MessageFlags.Ephemeral });
-      } else {
-        await interaction.reply({ content: errorMessage, flags: MessageFlags.Ephemeral });
-      }
-    } catch (replyError) {
+    await replyEphemeral(interaction, "❌ Đã xảy ra lỗi khi thực hiện command.").catch((replyError) => {
       console.error("FAILED TO SEND ERROR RESPONSE");
       console.error(replyError);
-    }
+    });
   }
 });
 
@@ -452,7 +544,7 @@ async function startBot() {
 
     if (!token) {
       console.error("DISCORD_TOKEN NOT FOUND");
-      console.error("Please add DISCORD_TOKEN to Replit Secrets.");
+      console.error("Please configure DISCORD_TOKEN in environment variables or .env file.");
       process.exit(1);
     }
 

@@ -4,21 +4,29 @@ import {
 } from "discord.js";
 import fs from "fs";
 import path from "path";
-import { fileURLToPath, pathToFileURL } from "url";
+import { fileURLToPath } from "url";
 import config from "./config.js";
+import { collectCommandModules } from "./utils/commandLoader.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+const envFile = path.join(__dirname, ".env");
+if (typeof process.loadEnvFile === "function" && fs.existsSync(envFile)) {
+  try {
+    process.loadEnvFile(envFile);
+  } catch {}
+}
+
 const token = process.env.DISCORD_TOKEN;
 
 if (!token) {
-  console.error("❌ Thiếu DISCORD_TOKEN trong Replit Secrets.");
+  console.error("❌ Thiếu DISCORD_TOKEN trong biến môi trường hoặc file .env.");
   process.exit(1);
 }
 
 if (!config.botId) {
-  console.error("❌ Hãy điền botId trong config.js hoặc CLIENT_ID trong Secrets.");
+  console.error("❌ Hãy điền botId trong config.js hoặc CLIENT_ID trong biến môi trường.");
   process.exit(1);
 }
 
@@ -27,30 +35,21 @@ if (!config.botId) {
 const DM_OK = new Set(["ping", "status", "help", "config"]);
 
 const commands = [];
+const loadedModules = await collectCommandModules(path.join(__dirname, "commands"));
 
-for (const folder of ["moderation", "utility"]) {
-  const folderPath = path.join(__dirname, "commands", folder);
-  const files = fs
-    .readdirSync(folderPath)
-    .filter(file => file.endsWith(".js"));
-
-  for (const file of files) {
-    const command = (
-      await import(
-        pathToFileURL(path.join(folderPath, file)).href
-      )
-    ).default;
-
-    if (command?.data) {
-      const json = command.data.toJSON();
-
-      if (!DM_OK.has(json.name)) {
-        json.contexts = [0]; // 0 = Guild
-      }
-
-      commands.push(json);
-    }
+for (const { fullPath, command } of loadedModules) {
+  if (!command?.data) {
+    console.warn(`⚠️ Bỏ qua file không phải command hợp lệ: ${fullPath}`);
+    continue;
   }
+
+  const json = command.data.toJSON();
+
+  if (!DM_OK.has(json.name)) {
+    json.contexts = [0]; // 0 = Guild
+  }
+
+  commands.push(json);
 }
 
 const rest = new REST({ version: "10" }).setToken(token);

@@ -13,6 +13,10 @@ export default {
           value: "`/ban` `/unban` `/kick` `/timeout` `/untimeout`\n`/warn` `/unwarn` `/warnings` `/clear` `/lock` `/unlock` `/slowmode`"
         },
         {
+          name: "🖼️ Tin nhắn & Panel (Components V2)",
+          value: "`/msg send` `/msg edit` `/msg json` `/msg inspect`\n`/panel create` `/panel option-add` `/panel button-add` `/panel send`\n`/sticky set` `/sticky pause` `/sticky remove` `/sticky list`"
+        },
+        {
           name: "🎉 Giveaway",
           value: "`/giveaway start` `/giveaway end` `/giveaway reroll` `/giveaway list` `/giveaway recover`"
         },
