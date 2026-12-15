@@ -6,12 +6,15 @@ import {
   SlashCommandBuilder
 } from "discord.js";
 import {
+  buildContainerPayload,
   buildRawJsonPayload,
   extractSpecFromMessage,
   isValidHttpUrl,
   isValidMediaUrl,
   parseColorInput
 } from "../../utils/componentsV2.js";
+import { getMessagePreset, MESSAGE_PRESETS } from "../../utils/messagePresets.js";
+import { savePanel } from "../../utils/panelStore.js";
 import { isValidMessageId } from "../../utils/giveawayStore.js";
 import {
   buildTextContentModal,
@@ -212,6 +215,82 @@ export default {
             .setName("channel")
             .setDescription("Kênh chứa tin nhắn (mặc định là kênh hiện tại)")
             .addChannelTypes(...TEXT_CHANNEL_TYPES)
+            .setRequired(false)
+        )
+    )
+
+    .addSubcommand(sub =>
+      sub
+        .setName("preset")
+        .setDescription("Gửi ngay mẫu tin nhắn có sẵn (Giáng Sinh 2026, Bảng giá, Tuyển NV, Ưu đãi).")
+        .addStringOption(option =>
+          option
+            .setName("name")
+            .setDescription("Chọn mẫu tin nhắn có sẵn")
+            .addChoices(
+              ...Object.values(MESSAGE_PRESETS).map(p => ({
+                name: p.name,
+                value: p.id
+              }))
+            )
+            .setRequired(true)
+        )
+        .addChannelOption(option =>
+          option
+            .setName("channel")
+            .setDescription("Kênh gửi tin nhắn (mặc định là kênh hiện tại)")
+            .addChannelTypes(...TEXT_CHANNEL_TYPES)
+            .setRequired(false)
+        )
+        .addStringOption(option =>
+          option
+            .setName("image")
+            .setDescription("URL ảnh / GIF muốn gắn thêm (https://...)")
+            .setRequired(false)
+        )
+        .addStringOption(option =>
+          option
+            .setName("image_position")
+            .setDescription("Vị trí ảnh / GIF")
+            .addChoices(
+              { name: "Trên cùng", value: "top" },
+              { name: "Ở giữa", value: "middle" },
+              { name: "Dưới cùng", value: "bottom" }
+            )
+            .setRequired(false)
+        )
+        .addStringOption(option =>
+          option
+            .setName("color")
+            .setDescription("Đổi màu viền trái (#ED4245, #FFFFFF, #5865F2...)")
+            .setRequired(false)
+        )
+        .addStringOption(option =>
+          option
+            .setName("mention")
+            .setDescription("Thêm tag @everyone hoặc @here vào thông báo")
+            .addChoices(
+              { name: "@everyone", value: "@everyone" },
+              { name: "@here", value: "@here" }
+            )
+            .setRequired(false)
+        )
+        .addRoleOption(option =>
+          option
+            .setName("mention_role")
+            .setDescription("Hoặc chọn 1 Role muốn tag")
+            .setRequired(false)
+        )
+        .addBooleanOption(option =>
+          option
+            .setName("ping")
+            .setDescription("Nổ chuông ping thật khi có mention (mặc định: theo việc chọn mention)")
+            .setRequired(false)
+        )
+        .addBooleanOption(option =>
+          option
+            .setName("save_as_panel")
+            .setDescription("Lưu mẫu này thành Panel để chỉnh sửa thêm bằng /panel")
             .setRequired(false)
         )
     ),
@@ -498,6 +577,92 @@ export default {
       } catch {
         return interaction.editReply({
           content: "❌ Không tìm thấy tin nhắn trong kênh đó."
+        });
+      }
+    }
+
+    if (sub === "preset") {
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+      const presetName = interaction.options.getString("name");
+      const preset = getMessagePreset(presetName);
+      if (!preset) {
+        return interaction.editReply({ content: "❌ Không tìm thấy mẫu tin nhắn." });
+      }
+
+      const channel = interaction.options.getChannel("channel") || interaction.channel;
+      const permError = checkChannelSendPermissions(channel, interaction.guild.members.me);
+      if (permError) {
+        return interaction.editReply({ content: permError });
+      }
+
+      const imageOpt = interaction.options.getString("image");
+      const imagePosOpt = interaction.options.getString("image_position");
+      const colorOpt = interaction.options.getString("color");
+      const mentionOpt = interaction.options.getString("mention");
+      const mentionRole = interaction.options.getRole("mention_role");
+      const pingOpt = interaction.options.getBoolean("ping");
+      const saveAsPanel = interaction.options.getBoolean("save_as_panel") ?? false;
+
+      try {
+        if (colorOpt) parseColorInput(colorOpt);
+        if (imageOpt && !isValidMediaUrl(imageOpt)) {
+          throw new Error("URL `image` phải bắt đầu bằng `https://` hoặc `http://`.");
+        }
+      } catch (error) {
+        return interaction.editReply({ content: `❌ ${error.message}` });
+      }
+
+      const mentions = [];
+      if (mentionOpt) mentions.push(mentionOpt);
+      if (mentionRole) mentions.push(`<@&${mentionRole.id}>`);
+
+      const allowPing = pingOpt ?? mentions.length > 0;
+      if (allowPing && mentions.length > 0) {
+        const pingError = checkPingPermissions(interaction, channel);
+        if (pingError) {
+          return interaction.editReply({ content: pingError });
+        }
+      }
+
+      const spec = {
+        ...preset,
+        color: colorOpt || preset.color,
+        image: imageOpt || preset.image || null,
+        imagePosition: imagePosOpt || preset.imagePosition || "top",
+        content:
+          mentions.length > 0
+            ? `${mentions.join(" ")}\n\n${preset.content}`
+            : preset.content
+      };
+
+      try {
+        const payload = buildContainerPayload(spec, {
+          guildId: interaction.guildId,
+          panelId: preset.id,
+          allowPing
+        });
+
+        const sent = await channel.send(payload);
+
+        if (saveAsPanel) {
+          savePanel(interaction.guildId, preset.id, {
+            ...spec,
+            postedChannelId: channel.id,
+            postedMessageId: sent.id
+          });
+        }
+
+        return interaction.editReply({
+          content:
+            `✅ Đã gửi mẫu **${preset.name}** tại ${channel}.` +
+            (allowPing && mentions.length > 0 ? `\n🔔 Đã bật ping cho ${mentions.join(" ")}.` : "") +
+            (saveAsPanel ? `\n💾 Đã lưu thành Panel \`${preset.id}\` để sửa bằng \`/panel\`.` : "") +
+            `\n🔗 ${sent.url}`
+        });
+      } catch (error) {
+        return interaction.editReply({
+          content: `❌ Không thể gửi mẫu tin nhắn: ${error.message}`
         });
       }
     }

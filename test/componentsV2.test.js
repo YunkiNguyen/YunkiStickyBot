@@ -17,6 +17,7 @@ const { formatUptime } = await import("../utils/duration.js");
 const { readJsonObject, writeJsonObject, dataFile, clearJsonCache } = await import(
   "../utils/jsonStore.js"
 );
+const { getMessagePreset, MESSAGE_PRESETS } = await import("../utils/messagePresets.js");
 const panelStore = await import("../utils/panelStore.js");
 const stickyStore = await import("../utils/stickyStore.js");
 
@@ -164,4 +165,14 @@ test("allowPing controls allowedMentions on container and raw payloads", () => {
     { allowPing: true }
   );
   assert.deepEqual(rawLoud.allowedMentions, { parse: ["users", "roles", "everyone"] });
+});
+
+test("built-in message presets build valid Components V2 payloads", () => {
+  for (const id of Object.keys(MESSAGE_PRESETS)) {
+    const preset = getMessagePreset(id);
+    assert.ok(preset);
+    const payload = buildContainerPayload(preset, { guildId: "1", panelId: id });
+    assert.equal(Boolean(payload.flags & MessageFlags.IsComponentsV2), true);
+  }
+  assert.equal(getMessagePreset("missing"), null);
 });
