@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import {
   ActionRowBuilder,
+  AttachmentBuilder,
   MessageFlags,
   ModalBuilder,
   PermissionFlagsBits,
@@ -351,6 +352,14 @@ export async function handleMessageStudioModal(interaction, client) {
         { allowPing: Boolean(session.allowPing) }
       );
 
+      if (session.attachment) {
+        payload.files = [
+          new AttachmentBuilder(session.attachment.url, {
+            name: session.attachment.name
+          })
+        ];
+      }
+
       const sent = await channel.send(payload);
       return interaction.editReply({
         content: `✅ Đã gửi tin nhắn Components V2 tại ${channel}.\n🔗 ${sent.url}`
@@ -381,6 +390,14 @@ export async function handleMessageStudioModal(interaction, client) {
         },
         { isEdit: true }
       );
+
+      if (session.attachment) {
+        payload.files = [
+          new AttachmentBuilder(session.attachment.url, {
+            name: session.attachment.name
+          })
+        ];
+      }
 
       await message.edit(payload);
       return interaction.editReply({

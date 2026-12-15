@@ -30,6 +30,21 @@ const TEXT_CHANNEL_TYPES = [
   ChannelType.PrivateThread
 ];
 
+function parseImageAttachment(attachment) {
+  if (!attachment) return null;
+  const name = String(attachment.name || "image.png").replace(/[^a-zA-Z0-9._-]/g, "_");
+  const isImage =
+    attachment.contentType?.startsWith("image/") ||
+    /\.(gif|png|jpe?g|webp)$/i.test(name);
+  if (!isImage) {
+    throw new Error("File đính kèm phải là ảnh hoặc GIF (`.gif`, `.png`, `.jpg`, `.webp`).");
+  }
+  return {
+    url: attachment.url,
+    name
+  };
+}
+
 export default {
   data: new SlashCommandBuilder()
     .setName("msg")
@@ -56,7 +71,13 @@ export default {
         .addStringOption(option =>
           option
             .setName("image")
-            .setDescription("URL ảnh banner (https://...)")
+            .setDescription("URL ảnh / GIF trực tiếp (https://...)")
+            .setRequired(false)
+        )
+        .addAttachmentOption(option =>
+          option
+            .setName("image_file")
+            .setDescription("Hoặc upload trực tiếp file ảnh / .gif từ máy")
             .setRequired(false)
         )
         .addStringOption(option =>
@@ -142,6 +163,12 @@ export default {
           option
             .setName("image")
             .setDescription("Đổi URL ảnh banner (hoặc 'none' để xóa ảnh)")
+            .setRequired(false)
+        )
+        .addAttachmentOption(option =>
+          option
+            .setName("image_file")
+            .setDescription("Hoặc upload file ảnh / .gif mới từ máy")
             .setRequired(false)
         )
         .addStringOption(option =>
@@ -245,7 +272,13 @@ export default {
         .addStringOption(option =>
           option
             .setName("image")
-            .setDescription("URL ảnh / GIF muốn gắn thêm (https://...)")
+            .setDescription("URL ảnh / GIF trực tiếp (https://...)")
+            .setRequired(false)
+        )
+        .addAttachmentOption(option =>
+          option
+            .setName("image_file")
+            .setDescription("Hoặc upload trực tiếp file ảnh / .gif từ máy (ổn định nhất)")
             .setRequired(false)
         )
         .addStringOption(option =>
@@ -314,6 +347,7 @@ export default {
 
       const color = interaction.options.getString("color");
       const image = interaction.options.getString("image");
+      const imageFileOpt = interaction.options.getAttachment("image_file");
       const imagePosition = interaction.options.getString("image_position") || "middle";
       const divider = interaction.options.getBoolean("divider") ?? true;
       const thumbnail = interaction.options.getString("thumbnail");
@@ -330,9 +364,11 @@ export default {
         }
       }
 
+      let imageAttachment = null;
       try {
         if (color) parseColorInput(color);
-        if (image && !isValidMediaUrl(image)) {
+        imageAttachment = parseImageAttachment(imageFileOpt);
+        if (!imageAttachment && image && !isValidMediaUrl(image)) {
           throw new Error("URL `image` phải bắt đầu bằng `https://` hoặc `http://`.");
         }
         if (thumbnail && !isValidMediaUrl(thumbnail)) {
@@ -359,9 +395,10 @@ export default {
       const token = createModalSession(interaction.user.id, {
         channelId: channel.id,
         allowPing,
+        attachment: imageAttachment,
         spec: {
           color: color || null,
-          image: image || null,
+          image: imageAttachment ? `attachment://${imageAttachment.name}` : image || null,
           imagePosition,
           divider,
           thumbnail: thumbnail || null,
@@ -391,12 +428,15 @@ export default {
 
       const colorOpt = interaction.options.getString("color");
       const imageOpt = interaction.options.getString("image");
+      const imageFileOpt = interaction.options.getAttachment("image_file");
       const imagePositionOpt = interaction.options.getString("image_position");
       const dividerOpt = interaction.options.getBoolean("divider");
 
+      let imageAttachment = null;
       try {
         if (colorOpt && colorOpt.toLowerCase() !== "none") parseColorInput(colorOpt);
-        if (imageOpt && imageOpt.toLowerCase() !== "none" && !isValidMediaUrl(imageOpt)) {
+        imageAttachment = parseImageAttachment(imageFileOpt);
+        if (!imageAttachment && imageOpt && imageOpt.toLowerCase() !== "none" && !isValidMediaUrl(imageOpt)) {
           throw new Error("URL `image` không hợp lệ.");
         }
       } catch (error) {
@@ -441,8 +481,9 @@ export default {
             ? null
             : colorOpt;
 
-      const nextImage =
-        imageOpt === null
+      const nextImage = imageAttachment
+        ? `attachment://${imageAttachment.name}`
+        : imageOpt === null
           ? current.image
           : imageOpt.toLowerCase() === "none"
             ? null
@@ -451,6 +492,7 @@ export default {
       const token = createModalSession(interaction.user.id, {
         channelId: channel.id,
         messageId: message.id,
+        attachment: imageAttachment,
         spec: {
           color: nextColor,
           image: nextImage,
@@ -597,6 +639,7 @@ export default {
       }
 
       const imageOpt = interaction.options.getString("image");
+      const imageFileOpt = interaction.options.getAttachment("image_file");
       const imagePosOpt = interaction.options.getString("image_position");
       const colorOpt = interaction.options.getString("color");
       const mentionOpt = interaction.options.getString("mention");
@@ -604,9 +647,11 @@ export default {
       const pingOpt = interaction.options.getBoolean("ping");
       const saveAsPanel = interaction.options.getBoolean("save_as_panel") ?? false;
 
+      let imageAttachment = null;
       try {
         if (colorOpt) parseColorInput(colorOpt);
-        if (imageOpt && !isValidMediaUrl(imageOpt)) {
+        imageAttachment = parseImageAttachment(imageFileOpt);
+        if (!imageAttachment && imageOpt && !isValidMediaUrl(imageOpt)) {
           throw new Error("URL `image` phải bắt đầu bằng `https://` hoặc `http://`.");
         }
       } catch (error) {
@@ -628,7 +673,9 @@ export default {
       const spec = {
         ...preset,
         color: colorOpt || preset.color,
-        image: imageOpt || preset.image || null,
+        image: imageAttachment
+          ? `attachment://${imageAttachment.name}`
+          : imageOpt || preset.image || null,
         imagePosition: imagePosOpt || preset.imagePosition || "top",
         content:
           mentions.length > 0
@@ -643,11 +690,21 @@ export default {
           allowPing
         });
 
+        if (imageAttachment) {
+          payload.files = [
+            new AttachmentBuilder(imageAttachment.url, {
+              name: imageAttachment.name
+            })
+          ];
+        }
+
         const sent = await channel.send(payload);
 
         if (saveAsPanel) {
+          const uploadedUrl = sent.attachments?.first()?.url;
           savePanel(interaction.guildId, preset.id, {
             ...spec,
+            image: uploadedUrl || spec.image,
             postedChannelId: channel.id,
             postedMessageId: sent.id
           });
