@@ -24,6 +24,7 @@ import {
   buildResponseContentModal,
   buildTextContentModal,
   checkChannelSendPermissions,
+  checkPingPermissions,
   createModalSession,
   syncPostedPanel
 } from "../../handlers/messageStudio.js";
@@ -359,6 +360,12 @@ export default {
           option
             .setName("repost")
             .setDescription("Đăng tin nhắn mới thay vì sửa tin nhắn cũ (mặc định: Không)")
+            .setRequired(false)
+        )
+        .addBooleanOption(option =>
+          option
+            .setName("ping")
+            .setDescription("Cho phép @everyone / @here / @Role nổ chuông thật (mặc định: Không)")
             .setRequired(false)
         )
     )
@@ -835,6 +842,7 @@ export default {
       const panelId = interaction.options.getString("panel");
       const targetChannel = interaction.options.getChannel("channel") || interaction.channel;
       const repost = interaction.options.getBoolean("repost") ?? false;
+      const allowPing = interaction.options.getBoolean("ping") ?? false;
 
       const panel = getPanel(interaction.guildId, panelId);
       if (!panel) {
@@ -844,6 +852,13 @@ export default {
       const permError = checkChannelSendPermissions(targetChannel, interaction.guild.members.me);
       if (permError) {
         return interaction.editReply({ content: permError });
+      }
+
+      if (allowPing) {
+        const pingError = checkPingPermissions(interaction, targetChannel);
+        if (pingError) {
+          return interaction.editReply({ content: pingError });
+        }
       }
 
       // Nếu đã đăng ở đúng kênh đó và không chọn repost -> sửa trực tiếp tin nhắn cũ
@@ -863,7 +878,8 @@ export default {
       try {
         const payload = buildContainerPayload(panel, {
           guildId: interaction.guildId,
-          panelId: panel.id
+          panelId: panel.id,
+          allowPing
         });
         const sent = await targetChannel.send(payload);
 

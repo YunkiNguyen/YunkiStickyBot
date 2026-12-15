@@ -72,6 +72,20 @@ export function checkChannelSendPermissions(channel, botMember) {
   return null;
 }
 
+export function checkPingPermissions(interaction, channel) {
+  if (!interaction.memberPermissions?.has(PermissionFlagsBits.MentionEveryone)) {
+    return "❌ Bạn cần quyền **Mention Everyone** để bật `ping: true`.";
+  }
+
+  const me = interaction.guild?.members?.me;
+  const perms = me ? channel?.permissionsFor(me) : null;
+  if (!perms?.has(PermissionFlagsBits.MentionEveryone)) {
+    return "❌ Bot cần quyền **Mention @everyone, @here, and All Roles** ở kênh đó để ping thật.";
+  }
+
+  return null;
+}
+
 export function buildTextContentModal({
   customId,
   modalTitle = "Soạn tin nhắn Components V2",
@@ -327,12 +341,15 @@ export async function handleMessageStudioModal(interaction, client) {
         return interaction.editReply({ content: permError });
       }
 
-      const payload = buildContainerPayload({
-        ...session.spec,
-        title,
-        content,
-        footer
-      });
+      const payload = buildContainerPayload(
+        {
+          ...session.spec,
+          title,
+          content,
+          footer
+        },
+        { allowPing: Boolean(session.allowPing) }
+      );
 
       const sent = await channel.send(payload);
       return interaction.editReply({

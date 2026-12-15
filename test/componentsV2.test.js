@@ -151,3 +151,17 @@ test("formatUptime formats seconds concisely", () => {
   assert.equal(formatUptime(3661), "1h 1m 1s");
   assert.equal(formatUptime(90000), "1d 1h");
 });
+
+test("allowPing controls allowedMentions on container and raw payloads", () => {
+  const silent = buildContainerPayload({ title: "Hi", content: "@everyone" });
+  assert.equal(silent.allowedMentions, undefined);
+
+  const loud = buildContainerPayload({ title: "Hi", content: "@everyone" }, { allowPing: true });
+  assert.deepEqual(loud.allowedMentions, { parse: ["users", "roles", "everyone"] });
+
+  const rawLoud = buildRawJsonPayload(
+    { type: ComponentType.Container, components: [{ type: ComponentType.TextDisplay, content: "@here" }] },
+    { allowPing: true }
+  );
+  assert.deepEqual(rawLoud.allowedMentions, { parse: ["users", "roles", "everyone"] });
+});

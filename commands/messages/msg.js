@@ -16,6 +16,7 @@ import { isValidMessageId } from "../../utils/giveawayStore.js";
 import {
   buildTextContentModal,
   checkChannelSendPermissions,
+  checkPingPermissions,
   createModalSession
 } from "../../handlers/messageStudio.js";
 
@@ -103,6 +104,12 @@ export default {
             .setDescription("Hiện đường kẻ ngang trước chân trang (mặc định: Không)")
             .setRequired(false)
         )
+        .addBooleanOption(option =>
+          option
+            .setName("ping")
+            .setDescription("Cho phép @everyone / @here / @Role nổ chuông thật (mặc định: Không)")
+            .setRequired(false)
+        )
     )
 
     .addSubcommand(sub =>
@@ -182,6 +189,12 @@ export default {
             .setDescription("Nếu muốn SỬA tin nhắn bot có sẵn thì điền ID ở đây")
             .setRequired(false)
         )
+        .addBooleanOption(option =>
+          option
+            .setName("ping")
+            .setDescription("Cho phép @everyone / @here / @Role nổ chuông thật (mặc định: Không)")
+            .setRequired(false)
+        )
     )
 
     .addSubcommand(sub =>
@@ -229,6 +242,14 @@ export default {
       const buttonUrl = interaction.options.getString("button_url");
       const buttonEmoji = interaction.options.getString("button_emoji");
       const footerDivider = interaction.options.getBoolean("footer_divider") ?? false;
+      const allowPing = interaction.options.getBoolean("ping") ?? false;
+
+      if (allowPing) {
+        const pingError = checkPingPermissions(interaction, channel);
+        if (pingError) {
+          return interaction.reply({ content: pingError, flags: MessageFlags.Ephemeral });
+        }
+      }
 
       try {
         if (color) parseColorInput(color);
@@ -258,6 +279,7 @@ export default {
 
       const token = createModalSession(interaction.user.id, {
         channelId: channel.id,
+        allowPing,
         spec: {
           color: color || null,
           image: image || null,
@@ -377,6 +399,7 @@ export default {
       const jsonText = interaction.options.getString("json_text");
       const jsonFile = interaction.options.getAttachment("json_file");
       const editMessageId = interaction.options.getString("message_id");
+      const allowPing = interaction.options.getBoolean("ping") ?? false;
 
       if (!jsonText && !jsonFile) {
         return interaction.editReply({
@@ -393,6 +416,13 @@ export default {
         return interaction.editReply({ content: permError });
       }
 
+      if (allowPing && !editMessageId) {
+        const pingError = checkPingPermissions(interaction, channel);
+        if (pingError) {
+          return interaction.editReply({ content: pingError });
+        }
+      }
+
       let rawJson = jsonText;
       if (!rawJson && jsonFile) {
         if (jsonFile.size > 256 * 1024) {
@@ -406,7 +436,10 @@ export default {
       }
 
       try {
-        const payload = buildRawJsonPayload(rawJson, { isEdit: Boolean(editMessageId) });
+        const payload = buildRawJsonPayload(rawJson, {
+          isEdit: Boolean(editMessageId),
+          allowPing
+        });
 
         if (editMessageId) {
           const targetMsg = await channel.messages.fetch(editMessageId);

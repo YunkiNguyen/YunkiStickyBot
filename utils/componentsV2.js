@@ -245,7 +245,8 @@ export function buildContainerPayload(spec, options = {}) {
     guildId = "0",
     panelId = "quick",
     ephemeral = false,
-    isEdit = false
+    isEdit = false,
+    allowPing = false
   } = options;
 
   const container = new ContainerBuilder();
@@ -384,6 +385,10 @@ export function buildContainerPayload(spec, options = {}) {
     flags
   };
 
+  if (allowPing && !ephemeral && !isEdit) {
+    payload.allowedMentions = { parse: ["users", "roles", "everyone"] };
+  }
+
   if (isEdit) {
     payload.content = null;
     payload.embeds = [];
@@ -411,7 +416,7 @@ function containsV2Components(components) {
  * Chuẩn hóa JSON thô (Components V2 hoặc Embed truyền thống) thành payload gửi Discord.
  */
 export function buildRawJsonPayload(raw, options = {}) {
-  const { ephemeral = false, isEdit = false } = options;
+  const { ephemeral = false, isEdit = false, allowPing = false } = options;
 
   let data = raw;
   if (typeof raw === "string") {
@@ -448,6 +453,9 @@ export function buildRawJsonPayload(raw, options = {}) {
     if (ephemeral) flags |= MessageFlags.Ephemeral;
 
     const payload = { components, flags };
+    if (allowPing && !ephemeral && !isEdit) {
+      payload.allowedMentions = { parse: ["users", "roles", "everyone"] };
+    }
     if (isEdit) {
       payload.content = null;
       payload.embeds = [];
@@ -468,6 +476,9 @@ export function buildRawJsonPayload(raw, options = {}) {
   if (embeds !== undefined) payload.embeds = embeds;
   if (components !== undefined) payload.components = components;
   if (ephemeral) payload.flags = MessageFlags.Ephemeral;
+  if (allowPing && !ephemeral && !isEdit) {
+    payload.allowedMentions = { parse: ["users", "roles", "everyone"] };
+  }
 
   return payload;
 }
