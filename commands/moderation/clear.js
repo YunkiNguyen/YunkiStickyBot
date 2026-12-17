@@ -3,6 +3,7 @@ import {
   PermissionFlagsBits,
   MessageFlags
 } from "discord.js";
+import { sendModLog } from "../../utils/modLog.js";
 
 export default {
   data: new SlashCommandBuilder()
@@ -52,6 +53,14 @@ export default {
 
     try {
       const deleted = await channel.bulkDelete(amount, true);
+
+      sendModLog(interaction.guild, {
+        action: "Clear Messages",
+        moderator: interaction.user,
+        target: `${channel}`,
+        extra: `Đã xóa **${deleted.size}** tin nhắn`,
+        color: "#5865F2"
+      });
 
       return interaction.editReply({
         content: `🧹 Đã xóa **${deleted.size}** tin nhắn (tin nhắn quá 14 ngày không xóa được hàng loạt).`

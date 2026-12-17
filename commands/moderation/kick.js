@@ -2,6 +2,7 @@ import {
   SlashCommandBuilder,
   PermissionFlagsBits, MessageFlags
 } from "discord.js";
+import { sendModLog } from "../../utils/modLog.js";
 
 export default {
   data: new SlashCommandBuilder()
@@ -97,6 +98,14 @@ export default {
       await target.kick(
         `${reason} | By ${interaction.user.tag}`
       );
+
+      sendModLog(interaction.guild, {
+        action: "Kick",
+        moderator: interaction.user,
+        target: `${target.user.tag} (\`${target.id}\`)`,
+        reason,
+        color: "#F97316"
+      });
 
       return interaction.reply({
         content:

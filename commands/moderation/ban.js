@@ -3,6 +3,7 @@ import {
   PermissionFlagsBits,
   MessageFlags
 } from "discord.js";
+import { sendModLog } from "../../utils/modLog.js";
 
 export default {
   data: new SlashCommandBuilder()
@@ -93,6 +94,14 @@ export default {
     try {
       await interaction.guild.members.ban(user.id, {
         reason: `${reason} | By ${interaction.user.tag}`
+      });
+
+      sendModLog(interaction.guild, {
+        action: "Ban",
+        moderator: interaction.user,
+        target: `${user.tag} (\`${user.id}\`)`,
+        reason,
+        color: "#ED4245"
       });
 
       return interaction.reply({

@@ -1,7 +1,7 @@
 import { PermissionFlagsBits } from "discord.js";
 import { buildContainerPayload } from "./componentsV2.js";
 import { getPanel } from "./panelStore.js";
-import { getSticky, removeSticky, setSticky } from "./stickyStore.js";
+import { getSticky, listGuildStickies, removeSticky, setSticky } from "./stickyStore.js";
 
 const DEFAULT_COOLDOWN_MS = 8_000;
 const MIN_COOLDOWN_MS = 3_000;
@@ -133,4 +133,30 @@ export function handleStickyMessageCreate(message, client) {
 
   timer.unref?.();
   pendingTimers.set(message.channelId, timer);
+}
+
+/**
+ * Tự động đăng lại các Sticky đang dùng panelId sau khi Panel được chỉnh sửa.
+ */
+export async function syncStickiesForPanel(client, guildId, panelId) {
+  if (!client || !guildId || !panelId) return 0;
+
+  const matching = listGuildStickies(guildId).filter(
+    item => item && !item.paused && item.panelId === panelId
+  );
+
+  let updatedCount = 0;
+  for (const sticky of matching) {
+    try {
+      const channel = await client.channels.fetch(sticky.channelId).catch(() => null);
+      if (!channel || !channel.isTextBased()) continue;
+      clearStickyRuntime(sticky.channelId);
+      const sent = await repostStickyInChannel(channel, client);
+      if (sent) updatedCount++;
+    } catch (error) {
+      console.warn(`[STICKY SYNC] Channel ${sticky.channelId}:`, error?.message || error);
+    }
+  }
+
+  return updatedCount;
 }

@@ -10,11 +10,11 @@ export default {
       .addFields(
         {
           name: "🛡️ Moderation",
-          value: "`/ban` `/unban` `/kick` `/timeout` `/untimeout`\n`/warn` `/unwarn` `/warnings` `/clear` `/lock` `/unlock` `/slowmode`"
+          value: "`/ban` `/unban` `/kick` `/timeout` `/untimeout`\n`/warn` `/unwarn` `/warnings` `/clear` `/lock` `/unlock` `/slowmode`\n`/modlog set` `/modlog off` `/modlog status`"
         },
         {
-          name: "🖼️ Tin nhắn & Panel (Components V2)",
-          value: "`/msg send` `/msg edit` `/msg json` `/msg inspect`\n`/panel create` `/panel option-add` `/panel button-add` `/panel send`\n`/sticky set` `/sticky pause` `/sticky remove` `/sticky list`"
+          name: "🖼️ Tin nhắn, Panel & Lịch (Components V2)",
+          value: "`/msg send` `/msg edit` `/msg json` `/msg inspect` `/msg preset`\n`/panel create` `/panel option-add` `/panel button-add` `/panel send`\n`/sticky set` `/sticky pause` `/sticky remove` `/sticky list`\n`/schedule create` `/schedule list` `/schedule cancel`"
         },
         {
           name: "🎉 Giveaway",
@@ -26,7 +26,7 @@ export default {
         },
         {
           name: "🔧 Tiện ích",
-          value: "`/ping` `/status` `/config` `/userinfo` `/serverinfo` `/help`\n`/shutdown` (chỉ owner)"
+          value: "`/ping` `/status` `/config` `/userinfo` `/serverinfo` `/help`\n`/backup` `/shutdown` (chỉ owner)"
         }
       )
       .setColor("#5865F2")

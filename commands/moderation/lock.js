@@ -4,6 +4,7 @@ import {
   MessageFlags
 } from "discord.js";
 import { getLockState, setLockState } from "../../utils/lockStore.js";
+import { sendModLog } from "../../utils/modLog.js";
 
 export default {
   data: new SlashCommandBuilder()
@@ -68,6 +69,13 @@ export default {
 
       await channel.permissionOverwrites.edit(everyone, {
         SendMessages: false
+      });
+
+      sendModLog(interaction.guild, {
+        action: "Lock Channel",
+        moderator: interaction.user,
+        target: `${channel}`,
+        color: "#ED4245"
       });
 
       return interaction.reply({

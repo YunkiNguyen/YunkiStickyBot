@@ -4,6 +4,7 @@ import {
 } from "discord.js";
 
 import { addWarning } from "../../utils/warningsStore.js";
+import { sendModLog } from "../../utils/modLog.js";
 
 export default {
   data: new SlashCommandBuilder()
@@ -80,6 +81,15 @@ export default {
           timestamp: Date.now()
         }
       );
+
+      sendModLog(interaction.guild, {
+        action: "Warn",
+        moderator: interaction.user,
+        target: `${target.user.tag} (\`${target.id}\`)`,
+        reason,
+        extra: `Tổng cảnh cáo: **${warnings.length}**`,
+        color: "#FEE75C"
+      });
 
       return interaction.reply({
         content:

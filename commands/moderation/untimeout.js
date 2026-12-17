@@ -2,6 +2,7 @@ import {
   SlashCommandBuilder,
   PermissionFlagsBits, MessageFlags
 } from "discord.js";
+import { sendModLog } from "../../utils/modLog.js";
 
 export default {
   data: new SlashCommandBuilder()
@@ -59,6 +60,13 @@ export default {
         null,
         `Removed by ${interaction.user.tag}`
       );
+
+      sendModLog(interaction.guild, {
+        action: "Untimeout",
+        moderator: interaction.user,
+        target: `${target.user.tag} (\`${target.id}\`)`,
+        color: "#57F287"
+      });
 
       return interaction.reply({
         content: `🔓 Đã gỡ timeout cho **${target.user.tag}**.`

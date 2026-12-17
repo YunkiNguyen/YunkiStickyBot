@@ -18,64 +18,79 @@ export const MESSAGE_PRESETS = {
     footer: "-# 🎅 Merry Christmas & Happy December 2026 ✨"
   },
 
-  "bang-gia": {
-    id: "bang-gia",
-    name: "🛒 Bảng Giá Store (Mẫu ảnh 1)",
+  "noi-quy": {
+    id: "noi-quy",
+    name: "📜 Nội Quy Cộng Đồng",
     color: "#FFFFFF",
     imagePosition: "middle",
     divider: true,
-    title: "### 🛒 BẢNG GIÁ STORE",
+    title: "### 📜 NỘI QUY SERVER CỘNG ĐỒNG",
     content:
-      "• Bấm vào **NÚT BÊN DƯỚI** để chọn sản phẩm và xem giá để tham khảo/mua hàng\n" +
-      "• Lưu ý **ĐỌC KĨ** kênh quy định & hoàn tiền để hiểu thêm về chính sách, tránh bị hiểu nhầm đôi bên\n" +
-      "• Sau khi xem xong bạn hãy tạo ticket để mua hàng nhee",
-    footer: "Link Discord / Website của bạn",
+      "• Tôn trọng tất cả thành viên, không toxic, phân biệt hay gây war.\n" +
+      "• Không spam tin nhắn, ping bừa bãi hoặc quảng cáo link lạ.\n" +
+      "• Sử dụng đúng kênh theo chủ đề và tuân thủ Discord Terms of Service.\n" +
+      "---\n" +
+      "💬 Nếu gặp sự cố, hãy liên hệ đội ngũ **Staff** để được hỗ trợ kịp thời!",
+    footer: "-# ✨ Chúc bạn có khoảng thời gian vui vẻ tại server!",
     select: {
-      placeholder: "Chọn gì chọn nhanh đi ><",
+      placeholder: "Xem chi tiết từng mục...",
       options: [
         {
-          label: "Sản phẩm mẫu 1",
-          value: "mau-1",
-          description: "Xem chi tiết & bảng giá mục 1",
-          emoji: "💎",
-          responseTitle: "### 💎 SẢN PHẨM MẪU 1",
-          responseBody: "• Gói 1 tháng: ...\n• Bảo hành đầy đủ.\n• Tạo ticket để đặt hàng!"
+          label: "Quy định Chat & Voice",
+          value: "chat-voice",
+          description: "Lưu ý khi nhắn tin và vào kênh thoại",
+          emoji: "💬",
+          responseTitle: "### 💬 QUY ĐỊNH CHAT & VOICE",
+          responseBody:
+            "✦ Không spam chữ, emoji hoặc soundboard gây ồn ào.\n" +
+            "✦ Không chia sẻ nội dung NSFW/nhạy cảm ngoài kênh cho phép."
+        },
+        {
+          label: "Báo cáo vi phạm",
+          value: "report",
+          description: "Cách liên hệ Staff khi có vấn đề",
+          emoji: "🛡️",
+          responseTitle: "### 🛡️ BÁO CÁO VI PHẠM",
+          responseBody:
+            "✦ Chụp lại bằng chứng (ảnh/tin nhắn) và nhắn cho Moderator đang online."
         }
       ]
     }
   },
 
-  "tuyen-nhan-vien": {
-    id: "tuyen-nhan-vien",
-    name: "📢 Tuyển Nhân Viên (Mẫu ảnh 2)",
+  "tuyen-staff": {
+    id: "tuyen-staff",
+    name: "📢 Tuyển Staff Cộng Đồng",
     color: "#5865F2",
     imagePosition: "bottom",
     divider: false,
-    title: "### 🐱 TUYỂN NHÂN VIÊN CHO STORE",
+    title: "### 🛡️ TUYỂN STAFF CỘNG ĐỒNG",
     content:
-      "> 💼 **Vị trí & việc làm:**\n" +
-      "✦ Lên đơn hàng, rep ticket\n" +
-      "✦ Hướng dẫn cho các bạn mới\n" +
-      "✦ Kiểm tra & xác nhận bill, thông báo tiến độ & bảo hành.\n\n" +
+      "> 💼 **Nhiệm vụ chính:**\n" +
+      "✦ Hỗ trợ giải đáp thắc mắc cho thành viên mới\n" +
+      "✦ Giữ gìn không khí vui vẻ, nhắc nhở khi có vi phạm nội quy\n" +
+      "✦ Phối hợp tổ chức sự kiện & giveaway cho server\n\n" +
       "> 🎁 **Quyền lợi:**\n" +
-      "✦ Có thưởng nếu làm tốt trong tháng\n" +
-      "✦ Lương thưởng thay đổi theo mùa và tổng đơn hàng\n" +
+      "✦ Role riêng nổi bật trong cộng đồng\n" +
+      "✦ Đồng hành cùng team quản trị xây dựng server\n" +
       "---\n" +
-      "# [BẤM VÀO ĐÂY ĐỂ ĐĂNG KÝ](https://discord.com)\n" +
-      "Bọn mình xét duyệt rất chặt khâu tuyển nhân sự nên nếu chưa được nhận thì đừng buồn nhé!",
+      "Bọn mình ưu tiên các bạn hoạt động tích cực, hòa đồng và có trách nhiệm nhé!",
     footer: ""
   },
 
-  "uu-dai-moi": {
-    id: "uu-dai-moi",
-    name: "🎁 Ưu Đãi Mua Hàng Lần Đầu (Mẫu ảnh 3)",
+  "su-kien": {
+    id: "su-kien",
+    name: "🎉 Thông Báo Sự Kiện / Giveaway",
     color: "#38BDF8",
     imagePosition: "top",
     divider: false,
-    title: "# ƯU ĐÃI MUA HÀNG LẦN ĐẦU 🎁",
+    title: "# 🎉 SỰ KIỆN CỘNG ĐỒNG",
     content:
-      "🎈 Trời ơi... Bạn chưa mua hàng ở shop lần nào ư? Thế thì đây chính là cơ hội tuyệt vời để bạn sắm cho mình đơn hàng đầu tiên với giá siêu ưu đãi dành cho khách hàng mới đó nha.\n\n" +
-      "✨ Chương trình Khách hàng mới giúp bạn dễ dàng tiếp cận sản phẩm và trải nghiệm dịch vụ hơn.",
+      "🎈 Server sắp tổ chức sự kiện giao lưu dành cho toàn bộ thành viên!\n\n" +
+      "✦ **Thời gian:** [Điền thời gian]\n" +
+      "✦ **Địa điểm:** <#ID_KÊNH>\n" +
+      "✦ **Phần quà:** [Điền phần thưởng]\n\n" +
+      "✨ Hẹn gặp mọi người đông đủ nhé!",
     footer: ""
   }
 };

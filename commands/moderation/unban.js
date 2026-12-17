@@ -2,6 +2,7 @@ import {
   SlashCommandBuilder,
   PermissionFlagsBits, MessageFlags
 } from "discord.js";
+import { sendModLog } from "../../utils/modLog.js";
 
 export default {
   data: new SlashCommandBuilder()
@@ -58,6 +59,14 @@ export default {
         userId,
         `${reason} | By ${interaction.user.tag}`
       );
+
+      sendModLog(interaction.guild, {
+        action: "Unban",
+        moderator: interaction.user,
+        target: `User ID \`${userId}\``,
+        reason,
+        color: "#57F287"
+      });
 
       return interaction.reply({
         content:

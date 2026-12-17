@@ -2,6 +2,7 @@ import {
   SlashCommandBuilder,
   PermissionFlagsBits, MessageFlags
 } from "discord.js";
+import { sendModLog } from "../../utils/modLog.js";
 
 export default {
   data: new SlashCommandBuilder()
@@ -39,6 +40,14 @@ export default {
 
     try {
       await interaction.channel.setRateLimitPerUser(seconds);
+
+      sendModLog(interaction.guild, {
+        action: "Slowmode",
+        moderator: interaction.user,
+        target: `${interaction.channel}`,
+        extra: seconds === 0 ? "Đã tắt slowmode" : `Đặt thành **${seconds} giây**`,
+        color: "#5865F2"
+      });
 
       return interaction.reply({
         content:

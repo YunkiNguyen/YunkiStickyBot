@@ -4,6 +4,7 @@ import {
   MessageFlags
 } from "discord.js";
 import { getLockState, removeLockState } from "../../utils/lockStore.js";
+import { sendModLog } from "../../utils/modLog.js";
 
 export default {
   data: new SlashCommandBuilder()
@@ -56,6 +57,13 @@ export default {
       );
 
       removeLockState(channel.id);
+
+      sendModLog(interaction.guild, {
+        action: "Unlock Channel",
+        moderator: interaction.user,
+        target: `${channel}`,
+        color: "#57F287"
+      });
 
       return interaction.reply({
         content:

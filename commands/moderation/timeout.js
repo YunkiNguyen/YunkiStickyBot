@@ -2,6 +2,7 @@ import {
   SlashCommandBuilder,
   PermissionFlagsBits, MessageFlags
 } from "discord.js";
+import { sendModLog } from "../../utils/modLog.js";
 
 export default {
   data: new SlashCommandBuilder()
@@ -107,6 +108,15 @@ export default {
         duration * 60 * 1000,
         `${reason} | By ${interaction.user.tag}`
       );
+
+      sendModLog(interaction.guild, {
+        action: "Timeout",
+        moderator: interaction.user,
+        target: `${target.user.tag} (\`${target.id}\`)`,
+        reason,
+        extra: `Thời lượng: **${duration} phút**`,
+        color: "#FEE75C"
+      });
 
       return interaction.reply({
         content:

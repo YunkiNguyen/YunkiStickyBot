@@ -5,6 +5,7 @@ import {
 } from "discord.js";
 
 import { getUserWarnings, removeWarnings } from "../../utils/warningsStore.js";
+import { sendModLog } from "../../utils/modLog.js";
 
 export default {
   data: new SlashCommandBuilder()
@@ -84,6 +85,15 @@ export default {
         .reverse()
         .map(warning => String(warning.reason ?? "").slice(0, 120))
         .join("; ");
+
+      sendModLog(interaction.guild, {
+        action: "Unwarn",
+        moderator: interaction.user,
+        target: `${user.tag} (\`${user.id}\`)`,
+        reason: reasons || undefined,
+        extra: `Đã gỡ: **${result.removed.length}** • Còn lại: **${result.remaining.length}**`,
+        color: "#57F287"
+      });
 
       return interaction.reply({
         content:

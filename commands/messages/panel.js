@@ -274,7 +274,7 @@ export default {
     .addSubcommand(sub =>
       sub
         .setName("button-add")
-        .setDescription("Thêm nút Link hoặc nút Xem thông tin vào Panel (tối đa 5 nút).")
+        .setDescription("Thêm nút Link, nút Thông tin, hoặc nút Tự nhận Role vào Panel (tối đa 5 nút).")
         .addStringOption(option =>
           option
             .setName("panel")
@@ -285,17 +285,18 @@ export default {
         .addStringOption(option =>
           option
             .setName("label")
-            .setDescription("Chữ trên nút (vd: Mua hàng tại đây)")
+            .setDescription("Chữ trên nút (vd: Nhận Role Thông Báo)")
             .setMaxLength(80)
             .setRequired(true)
         )
         .addStringOption(option =>
           option
             .setName("type")
-            .setDescription("Loại nút: link (mở URL) hoặc info (bấm hiện bảng thông tin riêng)")
+            .setDescription("Loại nút: link (mở URL), info (hiện thông tin riêng), role (tự nhận/gỡ Role)")
             .addChoices(
               { name: "Link URL (mở liên kết)", value: "link" },
-              { name: "Thông tin tương tác (hiện tin nhắn riêng)", value: "info" }
+              { name: "Thông tin tương tác (hiện tin nhắn riêng)", value: "info" },
+              { name: "Tự nhận / gỡ Role (Self-Role)", value: "role" }
             )
             .setRequired(true)
         )
@@ -303,6 +304,12 @@ export default {
           option
             .setName("url")
             .setDescription("URL (bắt buộc nếu chọn Link URL)")
+            .setRequired(false)
+        )
+        .addRoleOption(option =>
+          option
+            .setName("role")
+            .setDescription("Role muốn cấp/gỡ (bắt buộc nếu chọn Tự nhận / gỡ Role)")
             .setRequired(false)
         )
         .addStringOption(option =>
@@ -314,7 +321,7 @@ export default {
         .addStringOption(option =>
           option
             .setName("style")
-            .setDescription("Màu nút (chỉ áp dụng cho nút Thông tin)")
+            .setDescription("Màu nút (áp dụng cho nút Thông tin hoặc Self-Role)")
             .addChoices(
               { name: "Xám (Secondary)", value: "secondary" },
               { name: "Xanh dương (Primary)", value: "primary" },
@@ -649,6 +656,7 @@ export default {
       const label = interaction.options.getString("label").trim();
       const type = interaction.options.getString("type");
       const url = interaction.options.getString("url");
+      const role = interaction.options.getRole("role");
       const emoji = interaction.options.getString("emoji");
       const style = interaction.options.getString("style") || "secondary";
 
@@ -656,6 +664,21 @@ export default {
         if (emoji) parseEmojiInput(emoji);
         if (type === "link" && !isValidHttpUrl(url)) {
           throw new Error("Nút loại Link URL bắt buộc phải nhập `url` hợp lệ (`https://...`).");
+        }
+        if (type === "role") {
+          const botMember = interaction.guild.members.me;
+          if (!botMember?.permissions.has(PermissionFlagsBits.ManageRoles)) {
+            throw new Error("Bot cần quyền **Manage Roles** để dùng nút Self-Role.");
+          }
+          if (!role) {
+            throw new Error("Nút loại Tự nhận / gỡ Role bắt buộc phải chọn `role`.");
+          }
+          if (role.id === interaction.guildId || role.managed) {
+            throw new Error("Không thể dùng `@everyone` hoặc role hệ thống/bot.");
+          }
+          if (role.position >= botMember.roles.highest.position) {
+            throw new Error(`Role **${role.name}** cao hơn hoặc bằng role cao nhất của bot.`);
+          }
         }
       } catch (error) {
         return interaction.reply({
@@ -681,6 +704,35 @@ export default {
         return interaction.editReply({
           content:
             `✅ Đã thêm nút Link **${label}** vào Panel \`${saved.id}\`.` +
+            (syncResult.synced ? "\n🔄 Tin nhắn đang đăng đã được cập nhật." : "")
+        });
+      }
+
+      if (type === "role") {
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+        const buttonId = `role_${role.id}`;
+        const updated = {
+          ...panel,
+          buttons: [
+            ...existingButtons,
+            {
+              type: "role",
+              id: buttonId,
+              roleId: role.id,
+              label,
+              style,
+              emoji: emoji || null
+            }
+          ]
+        };
+
+        const saved = savePanel(interaction.guildId, panel.id, updated);
+        const syncResult = await syncPostedPanel(client, saved);
+
+        return interaction.editReply({
+          content:
+            `✅ Đã thêm nút Self-Role **${label}** (${role}) vào Panel \`${saved.id}\`.` +
             (syncResult.synced ? "\n🔄 Tin nhắn đang đăng đã được cập nhật." : "")
         });
       }

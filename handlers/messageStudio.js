@@ -11,8 +11,10 @@ import {
 import { buildContainerPayload } from "../utils/componentsV2.js";
 import { replyEphemeral } from "../utils/interaction.js";
 import { getPanel, savePanel } from "../utils/panelStore.js";
-import { repostStickyInChannel } from "../utils/stickyService.js";
+import { repostStickyInChannel, syncStickiesForPanel } from "../utils/stickyService.js";
 import { setSticky } from "../utils/stickyStore.js";
+import { scheduleDispatch } from "../utils/scheduleService.js";
+import { setSchedule } from "../utils/scheduleStore.js";
 
 const SESSION_TTL_MS = 15 * 60 * 1000;
 const MAX_SESSIONS = 500;
@@ -201,29 +203,34 @@ export function buildResponseContentModal({
 }
 
 export async function syncPostedPanel(client, panel) {
-  if (!panel?.postedChannelId || !panel?.postedMessageId) {
-    return { synced: false, reason: "not_posted" };
-  }
+  let synced = false;
+  let reason = "not_posted";
 
-  try {
-    const channel = await client.channels.fetch(panel.postedChannelId);
-    if (!channel || !channel.isTextBased()) {
-      return { synced: false, reason: "channel_missing" };
+  if (panel?.postedChannelId && panel?.postedMessageId) {
+    try {
+      const channel = await client.channels.fetch(panel.postedChannelId);
+      if (!channel || !channel.isTextBased()) {
+        reason = "channel_missing";
+      } else {
+        const message = await channel.messages.fetch(panel.postedMessageId);
+        const payload = buildContainerPayload(panel, {
+          guildId: panel.guildId,
+          panelId: panel.id,
+          isEdit: true
+        });
+
+        await message.edit(payload);
+        synced = true;
+        reason = "ok";
+      }
+    } catch (error) {
+      console.warn(`[PANEL SYNC] Không thể cập nhật message ${panel.postedMessageId}:`, error?.message || error);
+      reason = "edit_failed";
     }
-
-    const message = await channel.messages.fetch(panel.postedMessageId);
-    const payload = buildContainerPayload(panel, {
-      guildId: panel.guildId,
-      panelId: panel.id,
-      isEdit: true
-    });
-
-    await message.edit(payload);
-    return { synced: true };
-  } catch (error) {
-    console.warn(`[PANEL SYNC] Không thể cập nhật message ${panel.postedMessageId}:`, error?.message || error);
-    return { synced: false, reason: "edit_failed" };
   }
+
+  const stickySynced = await syncStickiesForPanel(client, panel?.guildId, panel?.id);
+  return { synced: synced || stickySynced > 0, reason, stickySynced };
 }
 
 export async function handleMessageStudioSelect(interaction) {
@@ -287,6 +294,55 @@ export async function handleMessageStudioButton(interaction) {
   const button = panel.buttons?.find(btn => btn.id === buttonId);
   if (!button) {
     await replyEphemeral(interaction, "❌ Nút này hiện không còn cấu hình.");
+    return true;
+  }
+
+  if (button.type === "role" && button.roleId) {
+    const guild = interaction.guild;
+    const member = interaction.member;
+    const botMember = guild?.members?.me;
+
+    if (!guild || !member) {
+      await replyEphemeral(interaction, "❌ Nút nhận Role chỉ dùng được trong server.");
+      return true;
+    }
+
+    if (!botMember?.permissions.has(PermissionFlagsBits.ManageRoles)) {
+      await replyEphemeral(interaction, "❌ Bot đang thiếu quyền **Manage Roles**.");
+      return true;
+    }
+
+    const role =
+      guild.roles.cache.get(button.roleId) ||
+      (await guild.roles.fetch(button.roleId).catch(() => null));
+
+    if (!role || role.id === guild.id || role.managed) {
+      await replyEphemeral(interaction, "❌ Role này không còn tồn tại hoặc không thể gán tự động.");
+      return true;
+    }
+
+    if (role.position >= botMember.roles.highest.position) {
+      await replyEphemeral(
+        interaction,
+        `❌ Role **${role.name}** đang cao hơn hoặc bằng role cao nhất của bot.`
+      );
+      return true;
+    }
+
+    try {
+      const hasRole = member.roles?.cache?.has(role.id);
+      if (hasRole) {
+        await member.roles.remove(role, `Self-role panel: ${panel.id}`);
+        await replyEphemeral(interaction, `➖ Đã gỡ role **${role.name}** khỏi bạn.`);
+      } else {
+        await member.roles.add(role, `Self-role panel: ${panel.id}`);
+        await replyEphemeral(interaction, `✅ Đã thêm role **${role.name}** cho bạn.`);
+      }
+    } catch (error) {
+      console.error("[SELF ROLE ERROR]", error);
+      await replyEphemeral(interaction, "❌ Không thể thay đổi role, vui lòng thử lại sau.");
+    }
+
     return true;
   }
 
@@ -604,6 +660,44 @@ export async function handleMessageStudioModal(interaction, client) {
         content: sent
           ? `✅ Đã bật Sticky Message tại ${channel}.\n🔗 ${sent.url}`
           : `⚠️ Đã lưu Sticky cho ${channel} nhưng chưa gửi được tin nhắn ngay.`
+      });
+    }
+
+    if (kind === "schedule") {
+      const title = interaction.fields.getTextInputValue("title");
+      const content = interaction.fields.getTextInputValue("content");
+      const footer = interaction.fields.getTextInputValue("footer");
+
+      const spec = {
+        ...session.spec,
+        title,
+        content,
+        footer
+      };
+
+      buildContainerPayload(spec, {
+        guildId: session.guildId,
+        panelId: "schedule",
+        allowPing: Boolean(session.allowPing)
+      });
+
+      const scheduleId = crypto.randomBytes(4).toString("hex");
+      setSchedule(scheduleId, {
+        guildId: session.guildId,
+        channelId: session.channelId,
+        spec,
+        allowPing: Boolean(session.allowPing),
+        sendAt: session.sendAt,
+        createdBy: interaction.user.id
+      });
+      scheduleDispatch(client, scheduleId, session.sendAt);
+
+      const ts = Math.floor(Number(session.sendAt) / 1000);
+      return interaction.editReply({
+        content:
+          `⏰ Đã lên lịch gửi thông báo tại <#${session.channelId}>.\n` +
+          `> Thời gian gửi: <t:${ts}:F> (<t:${ts}:R>)\n` +
+          `> Mã lịch: \`${scheduleId}\``
       });
     }
 

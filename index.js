@@ -1,4 +1,5 @@
 import {
+  ActivityType,
   Client,
   Collection,
   Events,
@@ -29,6 +30,11 @@ import {
   clearStickyRuntime,
   handleStickyMessageCreate
 } from "./utils/stickyService.js";
+import {
+  clearAllScheduleTimers,
+  resumeSchedules
+} from "./utils/scheduleService.js";
+import config from "./config.js";
 import {
   handleMessageStudioButton,
   handleMessageStudioModal,
@@ -199,6 +205,7 @@ function shutdownGracefully(signal) {
 
   console.log(`\n${signal}: SHUTTING DOWN YUNKI BOT...`);
   clearStickyRuntime();
+  clearAllScheduleTimers();
 
   const forceExitTimer = setTimeout(() => {
     releaseProcessLock();
@@ -371,7 +378,12 @@ client.once(Events.ClientReady, async (readyClient) => {
   console.log("========================================");
   console.log("");
 
+  readyClient.user?.setActivity(`/help • ${config.brand}`, {
+    type: ActivityType.Listening
+  });
+
   await resumeGiveaways(client);
+  await resumeSchedules(client);
   await resumeVoiceConnections();
 });
 
