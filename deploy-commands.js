@@ -86,6 +86,19 @@ try {
       console.log("🧹 Đã xóa Global Commands.");
     }
   } else {
+    if (process.env.CLEAR_ALL_GUILDS === "1") {
+      const guilds = await rest.get(Routes.userGuilds());
+      if (Array.isArray(guilds)) {
+        for (const g of guilds) {
+          console.log(`🧹 Đang xóa Guild Commands cũ của ${g.name || g.id} (${g.id})...`);
+          await rest.put(
+            Routes.applicationGuildCommands(config.botId, g.id),
+            { body: [] }
+          );
+        }
+      }
+    }
+
     await rest.put(
       Routes.applicationCommands(config.botId),
       { body: commands }
