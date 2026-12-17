@@ -9,7 +9,8 @@ process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "yunki-comm-"));
 const guildSettings = await import("../utils/guildSettingsStore.js");
 const scheduleStore = await import("../utils/scheduleStore.js");
 const { buildContainerPayload } = await import("../utils/componentsV2.js");
-const { ComponentType } = await import("discord.js");
+const { buildHelpPayload, HELP_CATEGORIES } = await import("../commands/utility/help.js");
+const { ComponentType, MessageFlags } = await import("discord.js");
 
 test("guildSettingsStore saves and clears modLogChannelId per guild", () => {
   assert.equal(guildSettings.getModLogChannelId("g1"), null);
@@ -57,4 +58,16 @@ test("self-role button renders inside Components V2 container", () => {
   const row = json.components.find(c => c.type === ComponentType.ActionRow);
   assert.ok(row);
   assert.equal(row.components[0].custom_id, "yunki:panel:btn:111:roles:role_999");
+});
+
+test("help categories build valid Components V2 payloads within Discord text limits", () => {
+  for (const id of Object.keys(HELP_CATEGORIES)) {
+    const payload = buildHelpPayload(id, { ephemeral: true });
+    assert.equal(Boolean(payload.flags & MessageFlags.IsComponentsV2), true);
+    const json = payload.components[0].toJSON();
+    const totalChars = json.components
+      .filter(c => c.type === ComponentType.TextDisplay)
+      .reduce((sum, c) => sum + c.content.length, 0);
+    assert.ok(totalChars > 0 && totalChars <= 4000, `${id} text length=${totalChars}`);
+  }
 });

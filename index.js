@@ -40,6 +40,7 @@ import {
   handleMessageStudioModal,
   handleMessageStudioSelect
 } from "./handlers/messageStudio.js";
+import { handleHelpSelect } from "./commands/utility/help.js";
 
 // =====================================================
 // PATH & ENV
@@ -484,6 +485,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
   if (interaction.isStringSelectMenu()) {
     try {
+      if (await handleHelpSelect(interaction)) return;
       await handleMessageStudioSelect(interaction);
     } catch (error) {
       console.error("SELECT MENU ERROR:", error);
