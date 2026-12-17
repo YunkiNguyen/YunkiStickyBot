@@ -7,6 +7,10 @@ import path from "path";
 import { fileURLToPath } from "url";
 import config from "./config.js";
 import { collectCommandModules } from "./utils/commandLoader.js";
+import {
+  clearAllGuildCommands,
+  serializeCommandsForDeploy
+} from "./utils/commandSync.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -30,27 +34,18 @@ if (!config.botId) {
   process.exit(1);
 }
 
-// Những lệnh dùng được trong DM với bot. Mọi lệnh khác chỉ dùng trong server
-// (các lệnh đó đọc interaction.guild nên sẽ lỗi nếu gọi từ DM).
-const DM_OK = new Set(["ping", "status", "help", "config"]);
-
-const commands = [];
 const loadedModules = await collectCommandModules(path.join(__dirname, "commands"));
+const validCommands = [];
 
 for (const { fullPath, command } of loadedModules) {
   if (!command?.data) {
     console.warn(`⚠️ Bỏ qua file không phải command hợp lệ: ${fullPath}`);
     continue;
   }
-
-  const json = command.data.toJSON();
-
-  if (!DM_OK.has(json.name)) {
-    json.contexts = [0]; // 0 = Guild
-  }
-
-  commands.push(json);
+  validCommands.push(command);
 }
+
+const commands = serializeCommandsForDeploy(validCommands);
 
 const rest = new REST({ version: "10" }).setToken(token);
 
@@ -87,16 +82,7 @@ try {
     }
   } else {
     if (process.env.CLEAR_ALL_GUILDS === "1") {
-      const guilds = await rest.get(Routes.userGuilds());
-      if (Array.isArray(guilds)) {
-        for (const g of guilds) {
-          console.log(`🧹 Đang xóa Guild Commands cũ của ${g.name || g.id} (${g.id})...`);
-          await rest.put(
-            Routes.applicationGuildCommands(config.botId, g.id),
-            { body: [] }
-          );
-        }
-      }
+      await clearAllGuildCommands(rest, config.botId);
     }
 
     await rest.put(

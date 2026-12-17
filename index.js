@@ -25,6 +25,7 @@ import { DATA_DIR } from "./utils/jsonStore.js";
 import { describeHealth, describeLiveness } from "./utils/health.js";
 import { cmdlineLooksLikeBot, readProcessCmdline } from "./utils/processLock.js";
 import { collectCommandModules } from "./utils/commandLoader.js";
+import { syncCommandsIfNeeded } from "./utils/commandSync.js";
 import { replyEphemeral } from "./utils/interaction.js";
 import {
   clearStickyRuntime,
@@ -382,6 +383,24 @@ client.once(Events.ClientReady, async (readyClient) => {
   readyClient.user?.setActivity(`/help • ${config.brand}`, {
     type: ActivityType.Listening
   });
+
+  if (process.env.AUTO_DEPLOY_COMMANDS !== "0") {
+    syncCommandsIfNeeded({
+      token: process.env.DISCORD_TOKEN,
+      commandsIterable: client.commands.values()
+    })
+      .then((res) => {
+        if (res.synced) {
+          console.log(
+            `SLASH COMMANDS SYNCED: ${res.count} commands` +
+              (res.clearedGuilds ? " (cleared duplicate guild commands)" : "")
+          );
+        }
+      })
+      .catch((error) => {
+        console.error("AUTO DEPLOY COMMANDS ERROR:", error);
+      });
+  }
 
   await resumeGiveaways(client);
   await resumeSchedules(client);
