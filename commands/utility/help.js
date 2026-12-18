@@ -22,7 +22,7 @@ export const HELP_CATEGORIES = {
     body:
       "Chọn một nhóm bên dưới để xem **công dụng chi tiết từng lệnh & lệnh con**.\n\n" +
       "🖼️ **Tin nhắn, Panel & Lịch:** `/msg` `/panel` `/sticky` `/schedule`\n" +
-      "🛡️ **Moderation & Log:** `/ban` `/unban` `/kick` `/timeout` `/untimeout` `/warn` `/unwarn` `/warnings` `/clear` `/lock` `/unlock` `/slowmode` `/modlog`\n" +
+      "🛡️ **Moderation & Log:** `/ban` `/unban` `/kick` `/timeout` `/untimeout` `/warn` `/unwarn` `/warnings` `/clear` `/lock` `/unlock` `/slowmode` `/modlog` `/autopunish`\n" +
       "🎉 **Giveaway & Voice:** `/giveaway` `/join` `/leave`\n" +
       "🔧 **Tiện ích & Hệ thống:** `/ping` `/status` `/config` `/userinfo` `/serverinfo` `/help` `/backup` `/shutdown`"
   },
@@ -44,7 +44,7 @@ export const HELP_CATEGORIES = {
       "• `option-add` / `option-remove`: Thêm/xóa mục trong Dropdown Menu (mỗi mục có bảng thông tin riêng khi chọn).\n" +
       "• `button-add` / `button-clear`: Thêm nút **Link URL**, nút **Thông tin**, hoặc nút **Self-Role** (tự nhận/gỡ Role).\n" +
       "• `preview` / `send` / `list` / `export` / `delete`: Xem thử, đăng kênh, liệt kê, xuất JSON hoặc xóa Panel.\n\n" +
-      "**`/sticky`** — Ghim tin nhắn luôn nằm cuối kênh\n" +
+      "**`/sticky`** — Ghim tin nhắn luôn nằm cuối kênh (tự khôi phục nếu bị xóa)\n" +
       "• `set` / `pause` / `remove` / `list`: Bật (dùng Panel hoặc soạn mới), tạm dừng, tắt hoặc xem danh sách Sticky.\n\n" +
       "**`/schedule`** — Hẹn giờ tự động đăng thông báo\n" +
       "• `create` / `list` / `cancel`: Lên lịch gửi Panel/tin nhắn sau `30s`–`90d`, xem hoặc hủy lịch."
@@ -52,24 +52,20 @@ export const HELP_CATEGORIES = {
 
   moderation: {
     id: "moderation",
-    label: "🛡️ Moderation & Mod-Log",
-    description: "Chi tiết 13 lệnh kiểm duyệt thành viên & kênh",
+    label: "🛡️ Moderation, Mod-Log & Auto-Punish",
+    description: "Chi tiết 14 lệnh kiểm duyệt, Mod-Log và Auto-Punish",
     emoji: "🛡️",
     title: "## 🛡️ LỆNH KIỂM DUYỆT (MODERATION)",
     body:
       "**Quản lý thành viên:**\n" +
-      "• `/ban` — Cấm thành viên khỏi server (ban được cả người đã rời server theo ID).\n" +
-      "• `/unban` — Gỡ cấm một User ID.\n" +
+      "• `/ban` / `/unban` — Cấm hoặc gỡ cấm thành viên (theo ID).\n" +
       "• `/kick` — Đuổi thành viên ra khỏi server.\n" +
-      "• `/timeout` — Tạm khóa mõm thành viên (1 phút đến 28 ngày).\n" +
-      "• `/untimeout` — Gỡ timeout cho thành viên.\n" +
-      "• `/warn` — Ghi cảnh cáo kèm lý do cho thành viên.\n" +
-      "• `/unwarn` — Gỡ cảnh cáo mới nhất (`count`) hoặc toàn bộ (`all: True`).\n" +
-      "• `/warnings` — Xem danh sách cảnh cáo của thành viên.\n\n" +
+      "• `/timeout` / `/untimeout` — Tạm khóa mõm hoặc gỡ timeout.\n" +
+      "• `/warn` / `/unwarn` / `/warnings` — Cảnh cáo, gỡ hoặc xem cảnh cáo.\n" +
+      "• `/autopunish preset | set-rule | remove-rule | off | status` — Tự động timeout/kick/ban khi đạt mốc `/warn`.\n\n" +
       "**Quản lý kênh & nhật ký:**\n" +
       "• `/clear` — Xóa hàng loạt 1–100 tin nhắn mới (trong 14 ngày).\n" +
-      "• `/lock` — Khóa quyền gửi tin của `@everyone` ở kênh hiện tại.\n" +
-      "• `/unlock` — Mở khóa kênh về đúng trạng thái trước khi `/lock`.\n" +
+      "• `/lock` / `/unlock` — Khóa hoặc mở khóa quyền gửi tin của `@everyone`.\n" +
       "• `/slowmode` — Đặt độ trễ gửi tin nhắn (`0`–`21600` giây).\n" +
       "• `/modlog set | off | status` — Chọn kênh tự động lưu lịch sử kiểm duyệt."
   },
@@ -107,7 +103,7 @@ export const HELP_CATEGORIES = {
       "• `/userinfo` — Xem thông tin tài khoản, ngày vào server và các Role của thành viên.\n" +
       "• `/serverinfo` — Xem thông tin tổng quan server (Owner, Members, Channels, Roles, Emojis).\n\n" +
       "**Dành riêng cho Bot Owner (`BOT_OWNER_ID`):**\n" +
-      "• `/backup` — Xuất toàn bộ file dữ liệu `.json` (`panels`, `stickies`, `warnings`, `giveaways`, `schedules`...).\n" +
+      "• `/backup now | auto | status | restore` — Sao lưu thủ công, bật Auto-Backup định kỳ và khôi phục dữ liệu từ file backup.\n" +
       "• `/shutdown` — Tắt bot an toàn và giải phóng process lock."
   }
 };
@@ -140,7 +136,7 @@ export function buildHelpPayload(categoryId = "overview", { ephemeral = true } =
       new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small)
     )
     .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(`-# ${brandFooter()} • Tổng cộng 28 lệnh`)
+      new TextDisplayBuilder().setContent(`-# ${brandFooter()} • Tổng cộng 29 lệnh`)
     )
     .addActionRowComponents(new ActionRowBuilder().addComponents(menu));
 

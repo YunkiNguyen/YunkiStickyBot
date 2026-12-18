@@ -8,6 +8,9 @@ process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "yunki-comm-"));
 
 const guildSettings = await import("../utils/guildSettingsStore.js");
 const scheduleStore = await import("../utils/scheduleStore.js");
+const backupService = await import("../utils/backupService.js");
+const autoPunish = await import("../utils/autoPunish.js");
+const { writeJsonObject, readJsonObject, dataFile } = await import("../utils/jsonStore.js");
 const { buildContainerPayload } = await import("../utils/componentsV2.js");
 const { buildHelpPayload, HELP_CATEGORIES } = await import("../commands/utility/help.js");
 const { ComponentType, MessageFlags } = await import("discord.js");
@@ -70,4 +73,42 @@ test("help categories build valid Components V2 payloads within Discord text lim
       .reduce((sum, c) => sum + c.content.length, 0);
     assert.ok(totalChars > 0 && totalChars <= 4000, `${id} text length=${totalChars}`);
   }
+});
+
+test("autoPunish stores sorted rules and matches exact warning count", () => {
+  guildSettings.setAutoPunishConfig("g-ap", {
+    enabled: true,
+    rules: [
+      { count: 5, action: "kick" },
+      { count: 3, action: "timeout", durationMinutes: 10 }
+    ]
+  });
+
+  const cfg = guildSettings.getAutoPunishConfig("g-ap");
+  assert.equal(cfg.enabled, true);
+  assert.deepEqual(
+    cfg.rules.map(r => r.count),
+    [3, 5]
+  );
+
+  const match3 = autoPunish.findMatchingAutoPunishRule("g-ap", 3);
+  assert.equal(match3.action, "timeout");
+  assert.equal(autoPunish.formatAutoPunishRule(match3), "Timeout **10 phút**");
+  assert.equal(autoPunish.findMatchingAutoPunishRule("g-ap", 4), null);
+});
+
+test("backupService creates and restores allowed JSON stores safely", () => {
+  writeJsonObject(dataFile("panels.json"), { g1: { p1: { title: "Test" } } });
+  const bundle = backupService.createBackupBundle();
+  assert.ok(bundle.files["panels.json"]);
+
+  // Overwrite and restore from bundle
+  writeJsonObject(dataFile("panels.json"), {});
+  const res = backupService.restoreBackupBundle(JSON.stringify(bundle));
+  assert.ok(res.restored.includes("panels.json"));
+  assert.deepEqual(readJsonObject(dataFile("panels.json"), "TEST"), {
+    g1: { p1: { title: "Test" } }
+  });
+
+  assert.throws(() => backupService.restoreBackupBundle({ files: { "../evil.json": {} } }));
 });

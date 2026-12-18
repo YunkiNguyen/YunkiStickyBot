@@ -29,12 +29,18 @@ import { syncCommandsIfNeeded } from "./utils/commandSync.js";
 import { replyEphemeral } from "./utils/interaction.js";
 import {
   clearStickyRuntime,
-  handleStickyMessageCreate
+  handleStickyMessageCreate,
+  handleStickyMessageDelete,
+  verifyStickiesOnStartup
 } from "./utils/stickyService.js";
 import {
   clearAllScheduleTimers,
   resumeSchedules
 } from "./utils/scheduleService.js";
+import {
+  startAutoBackupLoop,
+  stopAutoBackupLoop
+} from "./utils/backupService.js";
 import config from "./config.js";
 import {
   handleMessageStudioButton,
@@ -208,6 +214,7 @@ function shutdownGracefully(signal) {
   console.log(`\n${signal}: SHUTTING DOWN YUNKI BOT...`);
   clearStickyRuntime();
   clearAllScheduleTimers();
+  stopAutoBackupLoop();
 
   const forceExitTimer = setTimeout(() => {
     releaseProcessLock();
@@ -405,6 +412,8 @@ client.once(Events.ClientReady, async (readyClient) => {
   await resumeGiveaways(client);
   await resumeSchedules(client);
   await resumeVoiceConnections();
+  await verifyStickiesOnStartup(client);
+  startAutoBackupLoop(client);
 });
 
 client.on(Events.ShardReady, () => {
@@ -482,6 +491,14 @@ client.on(Events.MessageCreate, (message) => {
     handleStickyMessageCreate(message, client);
   } catch (error) {
     console.error("STICKY MESSAGE CREATE ERROR:", error);
+  }
+});
+
+client.on(Events.MessageDelete, (message) => {
+  try {
+    handleStickyMessageDelete(message, client);
+  } catch (error) {
+    console.error("STICKY MESSAGE DELETE ERROR:", error);
   }
 });
 

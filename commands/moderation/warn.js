@@ -4,7 +4,14 @@ import {
 } from "discord.js";
 
 import { addWarning } from "../../utils/warningsStore.js";
+import { applyAutoPunish } from "../../utils/autoPunish.js";
 import { sendModLog } from "../../utils/modLog.js";
+import {
+  canModerateTarget,
+  getTargetMember,
+  PermissionFlagsBits as ModPerm,
+  requirePermission
+} from "../../handlers/moderation.js";
 
 export default {
   data: new SlashCommandBuilder()
@@ -26,47 +33,32 @@ export default {
     ),
 
   async execute(interaction) {
-    if (!interaction.memberPermissions.has(PermissionFlagsBits.ModerateMembers)) {
+    const permCheck = requirePermission(
+      interaction,
+      ModPerm.ModerateMembers,
+      "Moderate Members"
+    );
+    if (!permCheck.ok) {
       return interaction.reply({
-        content: "❌ Bạn không có quyền **Moderate Members**.",
+        content: permCheck.message,
         flags: MessageFlags.Ephemeral
       });
     }
 
-    const user = interaction.options.getUser("user");
     const reason = interaction.options.getString("reason");
+    const target = await getTargetMember(interaction);
 
-    const target = await interaction.guild.members
-      .fetch(user.id)
-      .catch(() => null);
-
-    if (!target) {
+    if (target?.id === interaction.guild.ownerId) {
       return interaction.reply({
-        content: "❌ Không tìm thấy thành viên.",
+        content: "❌ Không thể cảnh cáo Server Owner.",
         flags: MessageFlags.Ephemeral
       });
     }
 
-    if (target.id === interaction.user.id) {
+    const targetCheck = canModerateTarget(interaction, target);
+    if (!targetCheck.ok) {
       return interaction.reply({
-        content: "❌ Bạn không thể cảnh cáo chính mình.",
-        flags: MessageFlags.Ephemeral
-      });
-    }
-
-    if (target.id === interaction.client.user.id) {
-      return interaction.reply({
-        content: "❌ Bot không thể tự cảnh cáo.",
-        flags: MessageFlags.Ephemeral
-      });
-    }
-
-    if (
-      interaction.guild.ownerId !== interaction.user.id &&
-      target.roles.highest.position >= interaction.member.roles.highest.position
-    ) {
-      return interaction.reply({
-        content: "❌ Role của thành viên này cao hơn hoặc bằng role cao nhất của bạn.",
+        content: targetCheck.message,
         flags: MessageFlags.Ephemeral
       });
     }
@@ -91,11 +83,25 @@ export default {
         color: "#FEE75C"
       });
 
+      const punishResult = await applyAutoPunish(
+        interaction.guild,
+        target,
+        warnings.length,
+        interaction.user
+      );
+
+      const punishLine = punishResult
+        ? punishResult.executed
+          ? `\n> ⚖️ **Auto-Punish:** ${punishResult.label}`
+          : `\n> ⚠️ **Auto-Punish bỏ qua:** ${punishResult.reason}`
+        : "";
+
       return interaction.reply({
         content:
           `⚠️ Đã cảnh cáo **${target.user.tag}**.\n` +
           `> Lý do: ${reason}\n` +
-          `> Tổng cảnh cáo: **${warnings.length}**`
+          `> Tổng cảnh cáo: **${warnings.length}**` +
+          punishLine
       });
     } catch (error) {
       console.error("[WARN ERROR]", error);

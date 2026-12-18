@@ -4,6 +4,7 @@ import {
   MessageFlags
 } from "discord.js";
 import { sendModLog } from "../../utils/modLog.js";
+import { canModerateTarget, requirePermission } from "../../handlers/moderation.js";
 
 export default {
   data: new SlashCommandBuilder()
@@ -25,18 +26,14 @@ export default {
     ),
 
   async execute(interaction) {
-    if (!interaction.memberPermissions.has(PermissionFlagsBits.BanMembers)) {
+    const permCheck = requirePermission(
+      interaction,
+      PermissionFlagsBits.BanMembers,
+      "Ban Members"
+    );
+    if (!permCheck.ok) {
       return interaction.reply({
-        content: "❌ Bạn không có quyền **Ban Members**.",
-        flags: MessageFlags.Ephemeral
-      });
-    }
-
-    const botMember = interaction.guild.members.me;
-
-    if (!botMember?.permissions.has(PermissionFlagsBits.BanMembers)) {
-      return interaction.reply({
-        content: "❌ Yunki Bot không có quyền **Ban Members**.",
+        content: permCheck.message,
         flags: MessageFlags.Ephemeral
       });
     }
@@ -45,20 +42,6 @@ export default {
     const reason =
       interaction.options.getString("reason") ||
       "Không có lý do.";
-
-    if (user.id === interaction.user.id) {
-      return interaction.reply({
-        content: "❌ Bạn không thể ban chính mình.",
-        flags: MessageFlags.Ephemeral
-      });
-    }
-
-    if (user.id === interaction.client.user.id) {
-      return interaction.reply({
-        content: "❌ Bot không thể ban chính mình.",
-        flags: MessageFlags.Ephemeral
-      });
-    }
 
     if (user.id === interaction.guild.ownerId) {
       return interaction.reply({
@@ -71,24 +54,25 @@ export default {
       .fetch(user.id)
       .catch(() => null);
 
-    // Người đã rời server: vẫn ban được theo ID, không cần kiểm tra role.
+    // Người đã rời server: vẫn ban được theo ID, chỉ kiểm self/bot nếu target null.
     if (target) {
-      if (
-        interaction.guild.ownerId !== interaction.user.id &&
-        target.roles.highest.position >= interaction.member.roles.highest.position
-      ) {
+      const targetCheck = canModerateTarget(interaction, target);
+      if (!targetCheck.ok) {
         return interaction.reply({
-          content: "❌ Role của thành viên này cao hơn hoặc bằng role cao nhất của bạn.",
+          content: targetCheck.message,
           flags: MessageFlags.Ephemeral
         });
       }
-
-      if (target.roles.highest.position >= botMember.roles.highest.position) {
-        return interaction.reply({
-          content: "❌ Role của thành viên này cao hơn hoặc bằng role cao nhất của bot.",
-          flags: MessageFlags.Ephemeral
-        });
-      }
+    } else if (user.id === interaction.user.id) {
+      return interaction.reply({
+        content: "❌ Bạn không thể ban chính mình.",
+        flags: MessageFlags.Ephemeral
+      });
+    } else if (user.id === interaction.client.user.id) {
+      return interaction.reply({
+        content: "❌ Bot không thể ban chính mình.",
+        flags: MessageFlags.Ephemeral
+      });
     }
 
     try {

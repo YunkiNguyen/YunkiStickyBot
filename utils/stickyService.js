@@ -1,15 +1,26 @@
 import { PermissionFlagsBits } from "discord.js";
 import { buildContainerPayload } from "./componentsV2.js";
 import { getPanel } from "./panelStore.js";
-import { getSticky, listGuildStickies, removeSticky, setSticky } from "./stickyStore.js";
+import { getSticky, listGuildStickies, loadStickies, removeSticky, setSticky } from "./stickyStore.js";
 
 const DEFAULT_COOLDOWN_MS = 8_000;
 const MIN_COOLDOWN_MS = 3_000;
 const MAX_COOLDOWN_MS = 300_000;
+const DELETE_REPOST_DELAY_MS = 1_500;
 
 const messageCounts = new Map();
 const pendingTimers = new Map();
 const activeLocks = new Set();
+const recentlyDeletedByBot = new Set();
+
+function markBotDeletedMessage(messageId) {
+  if (!messageId) return;
+  recentlyDeletedByBot.add(messageId);
+  const timer = setTimeout(() => {
+    recentlyDeletedByBot.delete(messageId);
+  }, 30_000);
+  timer.unref?.();
+}
 
 function clearChannelTimer(channelId) {
   const timer = pendingTimers.get(channelId);
@@ -80,6 +91,7 @@ export async function repostStickyInChannel(channel, client) {
   activeLocks.add(channelId);
   try {
     if (sticky.lastMessageId) {
+      markBotDeletedMessage(sticky.lastMessageId);
       await channel.messages.delete(sticky.lastMessageId).catch(() => {});
     }
 
@@ -133,6 +145,63 @@ export function handleStickyMessageCreate(message, client) {
 
   timer.unref?.();
   pendingTimers.set(message.channelId, timer);
+}
+
+/**
+ * Tự động ghim lại ngay nếu tin nhắn Sticky bị xóa nhầm (không phải do bot tự xoay vòng).
+ */
+export function handleStickyMessageDelete(message, client) {
+  const channelId = message?.channelId;
+  if (!channelId || !message?.id) return;
+  if (recentlyDeletedByBot.has(message.id)) return;
+  if (activeLocks.has(channelId)) return;
+
+  const sticky = getSticky(channelId);
+  if (!sticky || sticky.paused) return;
+  if (sticky.lastMessageId !== message.id) return;
+
+  if (pendingTimers.has(channelId)) return;
+
+  const timer = setTimeout(() => {
+    pendingTimers.delete(channelId);
+    repostStickyInChannel(message.channel, client).catch(error => {
+      console.error(`[STICKY DELETE RECOVER ERROR] Channel ${channelId}:`, error);
+    });
+  }, DELETE_REPOST_DELAY_MS);
+
+  timer.unref?.();
+  pendingTimers.set(channelId, timer);
+}
+
+/**
+ * Khi bot khởi động lại, kiểm tra các kênh đang bật Sticky:
+ * nếu tin nhắn Sticky bị mất hoặc bị trôi khỏi cuối kênh thì tự ghim lại.
+ */
+export async function verifyStickiesOnStartup(client) {
+  try {
+    const entries = Object.entries(loadStickies());
+    console.log(`CHECKING STICKIES: ${entries.length}`);
+
+    for (const [channelId, sticky] of entries) {
+      if (!sticky || sticky.paused) continue;
+
+      try {
+        const channel = await client.channels.fetch(channelId).catch(() => null);
+        if (!channel || !channel.isTextBased()) continue;
+
+        const latest = await channel.messages.fetch({ limit: 1 }).catch(() => null);
+        const latestMsg = latest?.first();
+
+        if (!sticky.lastMessageId || !latestMsg || latestMsg.id !== sticky.lastMessageId) {
+          await repostStickyInChannel(channel, client);
+        }
+      } catch (error) {
+        console.warn(`[STICKY STARTUP] Channel ${channelId}:`, error?.message || error);
+      }
+    }
+  } catch (error) {
+    console.error("FAILED TO VERIFY STICKIES ON STARTUP", error);
+  }
 }
 
 /**

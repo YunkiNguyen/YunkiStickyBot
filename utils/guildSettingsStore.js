@@ -36,3 +36,42 @@ export function getModLogChannelId(guildId) {
 export function setModLogChannelId(guildId, channelId) {
   return updateGuildSettings(guildId, { modLogChannelId: channelId || null });
 }
+
+export const DEFAULT_AUTO_PUNISH_RULES = [
+  { count: 3, action: "timeout", durationMinutes: 10 },
+  { count: 5, action: "timeout", durationMinutes: 1440 }
+];
+
+export function getAutoPunishConfig(guildId) {
+  const settings = getGuildSettings(guildId);
+  const raw = settings.autoPunish;
+  if (!raw || typeof raw !== "object") {
+    return { enabled: false, rules: [] };
+  }
+
+  const rules = Array.isArray(raw.rules)
+    ? raw.rules
+        .filter(r => r && Number.isInteger(r.count) && r.count >= 1 && r.action)
+        .sort((a, b) => a.count - b.count)
+    : [];
+
+  return {
+    enabled: Boolean(raw.enabled),
+    rules
+  };
+}
+
+export function setAutoPunishConfig(guildId, config) {
+  const rules = Array.isArray(config?.rules)
+    ? [...config.rules]
+        .filter(r => r && Number.isInteger(r.count) && r.count >= 1 && r.action)
+        .sort((a, b) => a.count - b.count)
+    : [];
+
+  return updateGuildSettings(guildId, {
+    autoPunish: {
+      enabled: Boolean(config?.enabled),
+      rules
+    }
+  });
+}
