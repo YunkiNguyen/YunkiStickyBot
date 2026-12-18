@@ -90,7 +90,7 @@ export const HELP_CATEGORIES = {
   utility: {
     id: "utility",
     label: "🔧 Tiện ích & Hệ thống",
-    description: "Chi tiết /ping, /status, /config, /userinfo, /serverinfo, /backup, /shutdown",
+    description: "Chi tiết /welcome, /ping, /status, /config, /userinfo, /serverinfo, /backup, /shutdown",
     emoji: "🔧",
     title: "## 🔧 TIỆN ÍCH & HỆ THỐNG",
     body:
@@ -103,6 +103,27 @@ export const HELP_CATEGORIES = {
       "**Dành riêng cho Bot Owner (`BOT_OWNER_ID`):**\n" +
       "• `/backup now | auto | status | restore` — Sao lưu thủ công, bật Auto-Backup định kỳ và khôi phục dữ liệu từ file backup.\n" +
       "• `/shutdown` — Tắt bot an toàn và giải phóng process lock."
+  },
+
+  guides: {
+    id: "guides",
+    label: "📖 Hướng dẫn cài đặt & ví dụ nhanh",
+    description: "Các bước dùng nhanh Confession, Welcome, Self-Role, Giveaway, Auto-Punish",
+    emoji: "📖",
+    title: "## 📖 HƯỚNG DẪN CÀI ĐẶT NHANH",
+    body:
+      "**1. Confession / Góp ý ẩn danh:**\n" +
+      "`/confession setup channel:#confession log_channel:#cfs-log` → `/confession panel` để đăng nút bấm.\n\n" +
+      "**2. Welcome + Auto-Role:**\n" +
+      "`/welcome set channel:#welcome auto_role:@Member` → dùng `/welcome test` để xem thử *(nhớ bật Server Members Intent)*.\n\n" +
+      "**3. Panel Self-Role & Dropdown:**\n" +
+      "`/panel create id:role` → `/panel button-add panel:role label:Nhận Role type:role role:@TênRole` → `/panel send`.\n\n" +
+      "**4. Giveaway nút bấm & giới hạn Role:**\n" +
+      "`/giveaway start prize:Nitro duration:1d winners:1 required_role:@Member`\n\n" +
+      "**5. Sticky, Mod-Log & Auto-Punish:**\n" +
+      "`/sticky set` (ghim cuối kênh, tự gửi lại nếu bị xóa) • `/modlog set channel:#mod-log` • `/autopunish preset`.\n\n" +
+      "**6. Auto-Backup dữ liệu (Owner):**\n" +
+      "`/backup auto enabled:True interval:24h channel:#backup`"
   }
 };
 
