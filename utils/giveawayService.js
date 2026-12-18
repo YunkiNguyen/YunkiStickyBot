@@ -1,4 +1,10 @@
-import { EmbedBuilder } from "discord.js";
+import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  EmbedBuilder,
+  MessageFlags
+} from "discord.js";
 import {
   getGiveaway,
   setGiveaway,
@@ -6,6 +12,18 @@ import {
 } from "./giveawayStore.js";
 
 export const GIVEAWAY_EMOJI = "🎉";
+export const GIVEAWAY_BUTTON_ID = "yunki:gw:join";
+
+export function buildGiveawayButtonRow(participantCount = 0, disabled = false) {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId(GIVEAWAY_BUTTON_ID)
+      .setLabel(`Tham gia (${participantCount})`)
+      .setEmoji(GIVEAWAY_EMOJI)
+      .setStyle(ButtonStyle.Primary)
+      .setDisabled(disabled)
+  );
+}
 
 const MAX_TIMEOUT = 2_147_483_647; // ~24,85 ngày - giới hạn của setTimeout
 const MAX_RETRIES = 5;
@@ -152,7 +170,10 @@ export async function endGiveaway(client, messageId, { force = false } = {}) {
       return { status: "abandoned" };
     }
 
-    const userIds = await fetchReactionUserIds(message);
+    const userIds = Array.isArray(giveaway.participants)
+      ? giveaway.participants
+      : await fetchReactionUserIds(message);
+
     const winners = await pickWinners(
       channel.guild,
       userIds,
@@ -168,7 +189,12 @@ export async function endGiveaway(client, messageId, { force = false } = {}) {
       .setDescription(description)
       .setColor("#57F287");
 
-    await message.edit({ embeds: [endedEmbed] });
+    const editPayload = { embeds: [endedEmbed] };
+    if (Array.isArray(giveaway.participants) || message.components?.length > 0) {
+      editPayload.components = [buildGiveawayButtonRow(userIds.length, true)];
+    }
+
+    await message.edit(editPayload);
 
     if (winners.length > 0) {
       try {
@@ -298,7 +324,10 @@ export async function rerollGiveaway(client, messageId, count = 1) {
     throw error;
   }
 
-  const userIds = await fetchReactionUserIds(message);
+  const userIds = Array.isArray(giveaway.participants)
+    ? giveaway.participants
+    : await fetchReactionUserIds(message);
+
   const exclude = [
     ...(giveaway.winnerIds ?? []),
     ...(giveaway.rerollWinnerIds ?? [])
@@ -318,4 +347,70 @@ export async function rerollGiveaway(client, messageId, count = 1) {
   });
 
   return { status: "ok", winners };
+}
+
+/**
+ * Xử lý nút bấm Tham gia / Rời Giveaway.
+ */
+export async function handleGiveawayButton(interaction) {
+  if (interaction.customId !== GIVEAWAY_BUTTON_ID) return false;
+
+  const messageId = interaction.message?.id;
+  const giveaway = getGiveaway(messageId);
+
+  if (!giveaway) {
+    await interaction.reply({
+      content: "❌ Giveaway này không còn tồn tại trong dữ liệu.",
+      flags: MessageFlags.Ephemeral
+    });
+    return true;
+  }
+
+  if (giveaway.ended === true || Number(giveaway.endTime) <= Date.now()) {
+    await interaction.reply({
+      content: "⏰ Giveaway này đã kết thúc rồi.",
+      flags: MessageFlags.Ephemeral
+    });
+    return true;
+  }
+
+  if (giveaway.requiredRoleId) {
+    const hasRole = interaction.member?.roles?.cache?.has(giveaway.requiredRoleId);
+    if (!hasRole) {
+      await interaction.reply({
+        content: `❌ Bạn cần có role <@&${giveaway.requiredRoleId}> mới được tham gia Giveaway này.`,
+        flags: MessageFlags.Ephemeral
+      });
+      return true;
+    }
+  }
+
+  const participants = Array.isArray(giveaway.participants)
+    ? [...giveaway.participants]
+    : [];
+
+  const idx = participants.indexOf(interaction.user.id);
+  let joined;
+  if (idx >= 0) {
+    participants.splice(idx, 1);
+    joined = false;
+  } else {
+    participants.push(interaction.user.id);
+    joined = true;
+  }
+
+  setGiveaway(messageId, { ...giveaway, participants });
+
+  await interaction.update({
+    components: [buildGiveawayButtonRow(participants.length, false)]
+  });
+
+  await interaction.followUp({
+    content: joined
+      ? `🎉 Bạn đã tham gia Giveaway **${giveaway.prize}**! (Tổng: **${participants.length}** người)`
+      : `👋 Bạn đã rút khỏi Giveaway **${giveaway.prize}**.`,
+    flags: MessageFlags.Ephemeral
+  });
+
+  return true;
 }

@@ -16,15 +16,15 @@ export const HELP_CATEGORIES = {
   overview: {
     id: "overview",
     label: "📚 Tổng quan tất cả lệnh",
-    description: "Xem tóm tắt toàn bộ 28 lệnh của Yunki Bot",
+    description: "Xem tóm tắt toàn bộ 31 lệnh của Yunki Bot",
     emoji: "📚",
     title: "## 📚 YUNKI BOT — BẢNG HƯỚNG DẪN LỆNH",
     body:
       "Chọn một nhóm bên dưới để xem **công dụng chi tiết từng lệnh & lệnh con**.\n\n" +
-      "🖼️ **Tin nhắn, Panel & Lịch:** `/msg` `/panel` `/sticky` `/schedule`\n" +
+      "🖼️ **Tin nhắn, Panel & Confession:** `/msg` `/panel` `/sticky` `/schedule` `/confession`\n" +
       "🛡️ **Moderation & Log:** `/ban` `/unban` `/kick` `/timeout` `/untimeout` `/warn` `/unwarn` `/warnings` `/clear` `/lock` `/unlock` `/slowmode` `/modlog` `/autopunish`\n" +
       "🎉 **Giveaway & Voice:** `/giveaway` `/join` `/leave`\n" +
-      "🔧 **Tiện ích & Hệ thống:** `/ping` `/status` `/config` `/userinfo` `/serverinfo` `/help` `/backup` `/shutdown`"
+      "🔧 **Tiện ích & Hệ thống:** `/welcome` `/ping` `/status` `/config` `/userinfo` `/serverinfo` `/help` `/backup` `/shutdown`"
   },
 
   messages: {
@@ -47,7 +47,9 @@ export const HELP_CATEGORIES = {
       "**`/sticky`** — Ghim tin nhắn luôn nằm cuối kênh (tự khôi phục nếu bị xóa)\n" +
       "• `set` / `pause` / `remove` / `list`: Bật (dùng Panel hoặc soạn mới), tạm dừng, tắt hoặc xem danh sách Sticky.\n\n" +
       "**`/schedule`** — Hẹn giờ tự động đăng thông báo\n" +
-      "• `create` / `list` / `cancel`: Lên lịch gửi Panel/tin nhắn sau `30s`–`90d`, xem hoặc hủy lịch."
+      "• `create` / `list` / `cancel`: Lên lịch gửi Panel/tin nhắn sau `30s`–`90d`, xem hoặc hủy lịch.\n\n" +
+      "**`/confession`** — Hòm thư Confession & Góp ý ẩn danh\n" +
+      "• `setup` / `panel` / `send` / `status` / `off`: Cài kênh đăng & kênh log Staff, đăng nút gửi bài ẩn danh (có thả tim ❤️ & tự mở Thread)."
   },
 
   moderation: {
@@ -77,12 +79,9 @@ export const HELP_CATEGORIES = {
     emoji: "🎉",
     title: "## 🎉 GIVEAWAY & 🔊 VOICE 24/7",
     body:
-      "**`/giveaway`** — Hệ thống tổ chức Giveaway tự động\n" +
-      "• `start`: Tạo Giveaway mới (`prize`, `duration` vd `10m`/`1h30m`/`7d`, `winners` 1–20, `channel`).\n" +
-      "• `end`: Kết thúc sớm Giveaway theo `message_id` và công bố người thắng.\n" +
-      "• `reroll`: Chọn lại người thắng mới (tự loại trừ người đã thắng trước đó).\n" +
-      "• `list`: Xem tất cả Giveaway đang chạy trong server.\n" +
-      "• `recover`: Khôi phục lại Giveaway nếu bị mất dữ liệu theo `message_id`.\n\n" +
+      "**`/giveaway`** — Hệ thống tổ chức Giveaway bằng nút bấm\n" +
+      "• `start`: Tạo Giveaway mới (`prize`, `duration`, `winners`, `channel`, `required_role` nếu muốn giới hạn Role tham gia).\n" +
+      "• `end` / `reroll` / `list` / `recover`: Kết thúc sớm, quay lại người thắng mới, xem danh sách hoặc khôi phục Giveaway.\n\n" +
       "**Voice treo 24/7:**\n" +
       "• `/join` — Cho bot vào kênh voice hiện tại (hoặc kênh chỉ định) và tự nối lại nếu rớt mạng/restart.\n" +
       "• `/leave` — Cho bot rời kênh voice và tắt tự động vào lại."
@@ -97,9 +96,8 @@ export const HELP_CATEGORIES = {
     body:
       "**Dành cho mọi thành viên:**\n" +
       "• `/help` — Mở bảng hướng dẫn công dụng đầy đủ các lệnh.\n" +
-      "• `/ping` — Kiểm tra độ trễ bot, API ping, uptime và RAM.\n" +
-      "• `/status` — Xem nhanh trạng thái hệ thống (Ping, Uptime, RAM, Servers).\n" +
-      "• `/config` — Xem thông tin cấu hình hiện tại của Yunki Bot.\n" +
+      "• `/welcome set | test | off | status` — Chào mừng thành viên mới (Components V2) & tự gắn Auto-Role.\n" +
+      "• `/ping` / `/status` / `/config` — Kiểm tra độ trễ, uptime, RAM và cấu hình bot.\n" +
       "• `/userinfo` — Xem thông tin tài khoản, ngày vào server và các Role của thành viên.\n" +
       "• `/serverinfo` — Xem thông tin tổng quan server (Owner, Members, Channels, Roles, Emojis).\n\n" +
       "**Dành riêng cho Bot Owner (`BOT_OWNER_ID`):**\n" +
@@ -136,7 +134,7 @@ export function buildHelpPayload(categoryId = "overview", { ephemeral = true } =
       new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small)
     )
     .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(`-# ${brandFooter()} • Tổng cộng 29 lệnh`)
+      new TextDisplayBuilder().setContent(`-# ${brandFooter()} • Tổng cộng 31 lệnh`)
     )
     .addActionRowComponents(new ActionRowBuilder().addComponents(menu));
 

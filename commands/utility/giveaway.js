@@ -14,6 +14,7 @@ import {
 } from "../../utils/giveawayStore.js";
 
 import {
+  buildGiveawayButtonRow,
   endGiveaway,
   rerollGiveaway,
   scheduleGiveaway,
@@ -70,6 +71,12 @@ export default {
               ChannelType.GuildText,
               ChannelType.GuildAnnouncement
             )
+            .setRequired(false)
+        )
+        .addRoleOption(option =>
+          option
+            .setName("required_role")
+            .setDescription("Role bắt buộc phải có để tham gia Giveaway (tùy chọn)")
             .setRequired(false)
         )
     )
@@ -168,6 +175,7 @@ export default {
         const winnersCount = interaction.options.getInteger("winners");
         const channel =
           interaction.options.getChannel("channel") || interaction.channel;
+        const requiredRole = interaction.options.getRole("required_role");
 
         if (!channel || !channel.isTextBased()) {
           return interaction.editReply({
@@ -194,7 +202,6 @@ export default {
         const required = [
           PermissionFlagsBits.ViewChannel,
           PermissionFlagsBits.EmbedLinks,
-          PermissionFlagsBits.AddReactions,
           PermissionFlagsBits.ReadMessageHistory,
           channel.isThread()
             ? PermissionFlagsBits.SendMessagesInThreads
@@ -204,7 +211,7 @@ export default {
         if (!botPermissions?.has(required)) {
           return interaction.editReply({
             content:
-              "❌ Bot cần quyền **View Channel, Send Messages, Embed Links, Add Reactions, Read Message History** ở kênh đó."
+              "❌ Bot cần quyền **View Channel, Send Messages, Embed Links, Read Message History** ở kênh đó."
           });
         }
 
@@ -215,25 +222,18 @@ export default {
           .setDescription(
             `🎁 **Phần thưởng:** ${prize}\n` +
             `🏆 **Người thắng:** ${winnersCount}\n` +
-            `⏰ **Kết thúc:** <t:${Math.floor(endTime / 1000)}:R>\n\n` +
-            "🎉 React 🎉 để tham gia!"
+            `⏰ **Kết thúc:** <t:${Math.floor(endTime / 1000)}:R>\n` +
+            (requiredRole ? `🎭 **Yêu cầu Role:** ${requiredRole}\n` : "") +
+            "\n🎉 Bấm nút **Tham gia** bên dưới để tham gia!"
           )
           .setColor("#5865F2")
           .setFooter({ text: `Host bởi ${interaction.user.tag}` })
           .setTimestamp(endTime);
 
-        const message = await channel.send({ embeds: [embed] });
-
-        try {
-          await message.react("🎉");
-        } catch (error) {
-          console.error("FAILED TO REACT TO GIVEAWAY MESSAGE", error);
-          await message.delete().catch(() => {});
-
-          return interaction.editReply({
-            content: "❌ Không thể thêm reaction 🎉, đã huỷ Giveaway."
-          });
-        }
+        const message = await channel.send({
+          embeds: [embed],
+          components: [buildGiveawayButtonRow(0, false)]
+        });
 
         setGiveaway(message.id, {
           messageId: message.id,
@@ -243,6 +243,8 @@ export default {
           channelId: channel.id,
           guildId: interaction.guildId,
           hostId: interaction.user.id,
+          requiredRoleId: requiredRole ? requiredRole.id : null,
+          participants: [],
           ended: false,
           winnerIds: []
         });

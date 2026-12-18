@@ -20,7 +20,7 @@ import {
   isVoiceRecovering
 } from "./utils/voiceConnection.js";
 import { loadVoice, getVoiceChannel } from "./utils/voiceStore.js";
-import { resumeGiveaways } from "./utils/giveawayService.js";
+import { resumeGiveaways, handleGiveawayButton } from "./utils/giveawayService.js";
 import { DATA_DIR } from "./utils/jsonStore.js";
 import { describeHealth, describeLiveness } from "./utils/health.js";
 import { cmdlineLooksLikeBot, readProcessCmdline } from "./utils/processLock.js";
@@ -47,6 +47,11 @@ import {
   handleMessageStudioModal,
   handleMessageStudioSelect
 } from "./handlers/messageStudio.js";
+import {
+  handleConfessionButton,
+  handleConfessionModal
+} from "./handlers/confessionHandler.js";
+import { handleGuildMemberWelcome } from "./utils/welcomeService.js";
 import { handleHelpSelect } from "./commands/utility/help.js";
 
 // =====================================================
@@ -292,36 +297,47 @@ if (healthServer) {
 // CLIENT (tối ưu RAM chạy 24/7 với cache limits & sweepers)
 // =====================================================
 
-const client = new Client({
-  intents: [
+function createDiscordClient(includeMemberIntent = true) {
+  const intents = [
     GatewayIntentBits.Guilds,
     GatewayIntentBits.GuildVoiceStates,
     GatewayIntentBits.GuildMessages
-  ],
-  allowedMentions: { parse: ["users"], repliedUser: false },
-  makeCache: Options.cacheWithLimits({
-    ...Options.DefaultMakeCacheSettings,
-    MessageManager: 40,
-    ReactionManager: 20,
-    GuildBanManager: 0,
-    GuildInviteManager: 0,
-    GuildScheduledEventManager: 0,
-    PresenceManager: 0
-  }),
-  sweepers: {
-    ...Options.DefaultSweeperSettings,
-    messages: {
-      interval: 1800,
-      lifetime: 900
-    },
-    threads: {
-      interval: 3600,
-      lifetime: 3600
-    }
+  ];
+  if (includeMemberIntent) {
+    intents.push(GatewayIntentBits.GuildMembers);
   }
-});
 
-client.commands = new Collection();
+  const c = new Client({
+    intents,
+    allowedMentions: { parse: ["users"], repliedUser: false },
+    makeCache: Options.cacheWithLimits({
+      ...Options.DefaultMakeCacheSettings,
+      MessageManager: 40,
+      ReactionManager: 20,
+      GuildBanManager: 0,
+      GuildInviteManager: 0,
+      GuildScheduledEventManager: 0,
+      PresenceManager: 0
+    }),
+    sweepers: {
+      ...Options.DefaultSweeperSettings,
+      messages: {
+        interval: 1800,
+        lifetime: 900
+      },
+      threads: {
+        interval: 3600,
+        lifetime: 3600
+      }
+    }
+  });
+
+  c.hasMemberIntent = includeMemberIntent;
+  c.commands = new Collection();
+  return c;
+}
+
+let client = createDiscordClient(true);
 
 // =====================================================
 // COMMAND LOADER
@@ -369,215 +385,203 @@ async function resumeVoiceConnections() {
 }
 
 // =====================================================
-// READY
+// REGISTER EVENTS & START BOT
 // =====================================================
 
-client.once(Events.ClientReady, async (readyClient) => {
-  discordReady = true;
-  console.log("");
-  console.log("========================================");
-  console.log("          YUNKI BOT ONLINE");
-  console.log("========================================");
-  console.log(`BOT: ${readyClient.user.tag}`);
-  console.log(`SERVERS: ${readyClient.guilds.cache.size}`);
-  console.log(`PING: ${readyClient.ws.ping} ms`);
-  console.log(`COMMANDS: ${client.commands.size}`);
-  console.log(`HEALTH PORT: ${PORT}`);
-  console.log(`PROCESS PID: ${process.pid}`);
-  console.log("========================================");
-  console.log("");
+function registerClientEvents(targetClient) {
+  targetClient.once(Events.ClientReady, async (readyClient) => {
+    discordReady = true;
+    console.log("");
+    console.log("========================================");
+    console.log("          YUNKI BOT ONLINE");
+    console.log("========================================");
+    console.log(`BOT: ${readyClient.user.tag}`);
+    console.log(`SERVERS: ${readyClient.guilds.cache.size}`);
+    console.log(`PING: ${readyClient.ws.ping} ms`);
+    console.log(`COMMANDS: ${targetClient.commands.size}`);
+    console.log(`HEALTH PORT: ${PORT}`);
+    console.log(`PROCESS PID: ${process.pid}`);
+    console.log("========================================");
+    console.log("");
 
-  readyClient.user?.setActivity(`/help • ${config.brand}`, {
-    type: ActivityType.Listening
+    readyClient.user?.setActivity(`/help • ${config.brand}`, {
+      type: ActivityType.Listening
+    });
+
+    if (process.env.AUTO_DEPLOY_COMMANDS !== "0") {
+      syncCommandsIfNeeded({
+        token: process.env.DISCORD_TOKEN,
+        commandsIterable: targetClient.commands.values()
+      })
+        .then((res) => {
+          if (res.synced) {
+            console.log(
+              `SLASH COMMANDS SYNCED: ${res.count} commands` +
+                (res.clearedGuilds ? " (cleared duplicate guild commands)" : "")
+            );
+          }
+        })
+        .catch((error) => {
+          console.error("AUTO DEPLOY COMMANDS ERROR:", error);
+        });
+    }
+
+    await resumeGiveaways(targetClient);
+    await resumeSchedules(targetClient);
+    await resumeVoiceConnections();
+    await verifyStickiesOnStartup(targetClient);
+    startAutoBackupLoop(targetClient);
   });
 
-  if (process.env.AUTO_DEPLOY_COMMANDS !== "0") {
-    syncCommandsIfNeeded({
-      token: process.env.DISCORD_TOKEN,
-      commandsIterable: client.commands.values()
-    })
-      .then((res) => {
-        if (res.synced) {
-          console.log(
-            `SLASH COMMANDS SYNCED: ${res.count} commands` +
-              (res.clearedGuilds ? " (cleared duplicate guild commands)" : "")
-          );
-        }
-      })
-      .catch((error) => {
-        console.error("AUTO DEPLOY COMMANDS ERROR:", error);
-      });
-  }
+  targetClient.on(Events.ShardReady, () => {
+    discordReady = true;
+  });
 
-  await resumeGiveaways(client);
-  await resumeSchedules(client);
-  await resumeVoiceConnections();
-  await verifyStickiesOnStartup(client);
-  startAutoBackupLoop(client);
-});
+  targetClient.on(Events.ShardResume, () => {
+    discordReady = true;
+  });
 
-client.on(Events.ShardReady, () => {
-  discordReady = true;
-});
+  targetClient.on(Events.ShardDisconnect, () => {
+    discordReady = false;
+    console.warn("DISCORD SHARD DISCONNECTED — /healthz sẽ trả 503 cho đến khi kết nối lại.");
+  });
 
-client.on(Events.ShardResume, () => {
-  discordReady = true;
-});
+  targetClient.on(Events.VoiceStateUpdate, (oldState, newState) => {
+    try {
+      if (!targetClient.user) return;
+      if (oldState.id !== targetClient.user.id) return;
+      if (!(oldState.channelId && !newState.channelId)) return;
 
-client.on(Events.ShardDisconnect, () => {
-  discordReady = false;
-  console.warn("DISCORD SHARD DISCONNECTED — /healthz sẽ trả 503 cho đến khi kết nối lại.");
-});
-
-// =====================================================
-// VOICE STATE - chỉ join mới nếu soft-rejoin không kịp
-// =====================================================
-
-client.on(Events.VoiceStateUpdate, (oldState, newState) => {
-  try {
-    if (!client.user) return;
-    if (oldState.id !== client.user.id) return;
-    if (!(oldState.channelId && !newState.channelId)) return;
-
-    const guildId = oldState.guild.id;
-    if (!getVoiceChannel(guildId)) return;
-
-    // Đợi soft-rejoin. Nếu bot đã vào lại cùng kênh thì không tạo connection mới.
-    setTimeout(() => {
+      const guildId = oldState.guild.id;
       if (!getVoiceChannel(guildId)) return;
-      if (isVoiceRecovering(guildId)) return;
 
-      const me = oldState.guild.members.me;
-      if (me?.voice?.channelId) return;
+      setTimeout(() => {
+        if (!getVoiceChannel(guildId)) return;
+        if (isVoiceRecovering(guildId)) return;
 
-      const existing = getVoiceConnection(guildId);
-      const stillUp = [
-        VoiceConnectionStatus.Signalling,
-        VoiceConnectionStatus.Connecting,
-        VoiceConnectionStatus.Ready
-      ];
+        const me = oldState.guild.members.me;
+        if (me?.voice?.channelId) return;
 
-      if (existing && stillUp.includes(existing.state.status)) return;
+        const existing = getVoiceConnection(guildId);
+        const stillUp = [
+          VoiceConnectionStatus.Signalling,
+          VoiceConnectionStatus.Connecting,
+          VoiceConnectionStatus.Ready
+        ];
 
-      console.log(
-        `BOT DISCONNECTED FROM VOICE: ${oldState.guild.name} -> rejoin`
-      );
-      scheduleFastRejoin(guildId, client, 300);
-    }, 2_500);
-  } catch (error) {
-    console.error("VOICE STATE UPDATE ERROR", error);
-  }
-});
+        if (existing && stillUp.includes(existing.state.status)) return;
 
-// =====================================================
-// DISCORD ERRORS
-// =====================================================
-
-client.on(Events.Error, (error) => {
-  console.error("DISCORD CLIENT ERROR");
-  console.error(error);
-});
-
-client.on(Events.Warn, (message) => {
-  console.warn(`DISCORD WARNING: ${message}`);
-});
-
-// =====================================================
-// STICKY MESSAGES
-// =====================================================
-
-client.on(Events.MessageCreate, (message) => {
-  try {
-    handleStickyMessageCreate(message, client);
-  } catch (error) {
-    console.error("STICKY MESSAGE CREATE ERROR:", error);
-  }
-});
-
-client.on(Events.MessageDelete, (message) => {
-  try {
-    handleStickyMessageDelete(message, client);
-  } catch (error) {
-    console.error("STICKY MESSAGE DELETE ERROR:", error);
-  }
-});
-
-// =====================================================
-// INTERACTION HANDLER
-// =====================================================
-
-client.on(Events.InteractionCreate, async (interaction) => {
-  if (interaction.isAutocomplete()) {
-    const command = client.commands.get(interaction.commandName);
-    if (command?.autocomplete) {
-      try {
-        await command.autocomplete(interaction, client);
-      } catch (error) {
-        console.error(`AUTOCOMPLETE ERROR: /${interaction.commandName}`, error);
-      }
-    }
-    return;
-  }
-
-  if (interaction.isStringSelectMenu()) {
-    try {
-      if (await handleHelpSelect(interaction)) return;
-      await handleMessageStudioSelect(interaction);
+        console.log(`BOT DISCONNECTED FROM VOICE: ${oldState.guild.name} -> rejoin`);
+        scheduleFastRejoin(guildId, targetClient, 300);
+      }, 2_500);
     } catch (error) {
-      console.error("SELECT MENU ERROR:", error);
+      console.error("VOICE STATE UPDATE ERROR", error);
     }
-    return;
-  }
+  });
 
-  if (interaction.isButton()) {
-    try {
-      await handleMessageStudioButton(interaction);
-    } catch (error) {
-      console.error("BUTTON INTERACTION ERROR:", error);
-    }
-    return;
-  }
-
-  if (interaction.isModalSubmit()) {
-    try {
-      await handleMessageStudioModal(interaction, client);
-    } catch (error) {
-      console.error("MODAL SUBMIT ERROR:", error);
-      await replyEphemeral(interaction, "❌ Đã xảy ra lỗi khi xử lý biểu mẫu.").catch(() => {});
-    }
-    return;
-  }
-
-  if (!interaction.isChatInputCommand()) return;
-
-  const command = client.commands.get(interaction.commandName);
-
-  if (!command) {
-    console.log(`COMMAND NOT FOUND: /${interaction.commandName}`);
-    await replyEphemeral(interaction, "❌ Command này chưa được tải.").catch(() => {});
-    return;
-  }
-
-  console.log(
-    `COMMAND: /${interaction.commandName} | USER: ${interaction.user.tag} | ID: ${interaction.id}`
-  );
-
-  try {
-    await command.execute(interaction, client);
-  } catch (error) {
-    console.error(`COMMAND ERROR: /${interaction.commandName}`);
+  targetClient.on(Events.Error, (error) => {
+    console.error("DISCORD CLIENT ERROR");
     console.error(error);
+  });
 
-    await replyEphemeral(interaction, "❌ Đã xảy ra lỗi khi thực hiện command.").catch((replyError) => {
-      console.error("FAILED TO SEND ERROR RESPONSE");
-      console.error(replyError);
+  targetClient.on(Events.Warn, (message) => {
+    console.warn(`DISCORD WARNING: ${message}`);
+  });
+
+  targetClient.on(Events.GuildMemberAdd, (member) => {
+    handleGuildMemberWelcome(member).catch((error) => {
+      console.error("WELCOME MEMBER ADD ERROR:", error);
     });
-  }
-});
+  });
 
-// =====================================================
-// START BOT
-// =====================================================
+  targetClient.on(Events.MessageCreate, (message) => {
+    try {
+      handleStickyMessageCreate(message, targetClient);
+    } catch (error) {
+      console.error("STICKY MESSAGE CREATE ERROR:", error);
+    }
+  });
+
+  targetClient.on(Events.MessageDelete, (message) => {
+    try {
+      handleStickyMessageDelete(message, targetClient);
+    } catch (error) {
+      console.error("STICKY MESSAGE DELETE ERROR:", error);
+    }
+  });
+
+  targetClient.on(Events.InteractionCreate, async (interaction) => {
+    if (interaction.isAutocomplete()) {
+      const command = targetClient.commands.get(interaction.commandName);
+      if (command?.autocomplete) {
+        try {
+          await command.autocomplete(interaction, targetClient);
+        } catch (error) {
+          console.error(`AUTOCOMPLETE ERROR: /${interaction.commandName}`, error);
+        }
+      }
+      return;
+    }
+
+    if (interaction.isStringSelectMenu()) {
+      try {
+        if (await handleHelpSelect(interaction)) return;
+        await handleMessageStudioSelect(interaction);
+      } catch (error) {
+        console.error("SELECT MENU ERROR:", error);
+      }
+      return;
+    }
+
+    if (interaction.isButton()) {
+      try {
+        if (await handleGiveawayButton(interaction)) return;
+        if (await handleConfessionButton(interaction)) return;
+        await handleMessageStudioButton(interaction);
+      } catch (error) {
+        console.error("BUTTON INTERACTION ERROR:", error);
+      }
+      return;
+    }
+
+    if (interaction.isModalSubmit()) {
+      try {
+        if (await handleConfessionModal(interaction, targetClient)) return;
+        await handleMessageStudioModal(interaction, targetClient);
+      } catch (error) {
+        console.error("MODAL SUBMIT ERROR:", error);
+        await replyEphemeral(interaction, "❌ Đã xảy ra lỗi khi xử lý biểu mẫu.").catch(() => {});
+      }
+      return;
+    }
+
+    if (!interaction.isChatInputCommand()) return;
+
+    const command = targetClient.commands.get(interaction.commandName);
+
+    if (!command) {
+      console.log(`COMMAND NOT FOUND: /${interaction.commandName}`);
+      await replyEphemeral(interaction, "❌ Command này chưa được tải.").catch(() => {});
+      return;
+    }
+
+    console.log(
+      `COMMAND: /${interaction.commandName} | USER: ${interaction.user.tag} | ID: ${interaction.id}`
+    );
+
+    try {
+      await command.execute(interaction, targetClient);
+    } catch (error) {
+      console.error(`COMMAND ERROR: /${interaction.commandName}`);
+      console.error(error);
+
+      await replyEphemeral(interaction, "❌ Đã xảy ra lỗi khi thực hiện command.").catch((replyError) => {
+        console.error("FAILED TO SEND ERROR RESPONSE");
+        console.error(replyError);
+      });
+    }
+  });
+}
 
 async function startBot() {
   try {
@@ -598,8 +602,32 @@ async function startBot() {
       process.exit(1);
     }
 
+    registerClientEvents(client);
     console.log("LOGIN TO DISCORD...");
-    await client.login(token);
+
+    try {
+      await client.login(token);
+    } catch (loginError) {
+      const msg = String(loginError?.message || "").toLowerCase();
+      if (msg.includes("disallowed intent")) {
+        console.warn("");
+        console.warn("⚠️ SERVER MEMBERS INTENT chưa được bật trên Discord Developer Portal.");
+        console.warn("⚠️ Tự động khởi động lại không dùng GuildMembers (tính năng /welcome tự động sẽ chờ đến khi bật intent).");
+        console.warn("");
+
+        const oldCommands = client.commands;
+        try {
+          await client.destroy();
+        } catch {}
+
+        client = createDiscordClient(false);
+        client.commands = oldCommands;
+        registerClientEvents(client);
+        await client.login(token);
+      } else {
+        throw loginError;
+      }
+    }
   } catch (error) {
     console.error("");
     console.error("========================================");

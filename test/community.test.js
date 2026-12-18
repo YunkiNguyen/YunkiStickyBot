@@ -10,6 +10,10 @@ const guildSettings = await import("../utils/guildSettingsStore.js");
 const scheduleStore = await import("../utils/scheduleStore.js");
 const backupService = await import("../utils/backupService.js");
 const autoPunish = await import("../utils/autoPunish.js");
+const confessionStore = await import("../utils/confessionStore.js");
+const { buildConfessionPostPayload } = await import("../handlers/confessionHandler.js");
+const { buildWelcomePayload, formatWelcomeText } = await import("../utils/welcomeService.js");
+const { buildGiveawayButtonRow } = await import("../utils/giveawayService.js");
 const { writeJsonObject, readJsonObject, dataFile } = await import("../utils/jsonStore.js");
 const { buildContainerPayload } = await import("../utils/componentsV2.js");
 const { buildHelpPayload, HELP_CATEGORIES } = await import("../commands/utility/help.js");
@@ -111,4 +115,50 @@ test("backupService creates and restores allowed JSON stores safely", () => {
   });
 
   assert.throws(() => backupService.restoreBackupBundle({ files: { "../evil.json": {} } }));
+});
+
+test("confessionStore tracks counter, entries, and like toggles", () => {
+  confessionStore.setConfessionConfig("g-cfs", { enabled: true, channelId: "c1" });
+  const entry = confessionStore.addConfessionEntry("g-cfs", {
+    authorId: "u1",
+    messageId: "m1",
+    topic: "Góp ý"
+  });
+  assert.equal(entry.number, 1);
+
+  const like1 = confessionStore.toggleConfessionLike("g-cfs", 1, "u2");
+  assert.deepEqual({ liked: like1.liked, count: like1.count }, { liked: true, count: 1 });
+
+  const like2 = confessionStore.toggleConfessionLike("g-cfs", 1, "u2");
+  assert.deepEqual({ liked: like2.liked, count: like2.count }, { liked: false, count: 0 });
+
+  const post = buildConfessionPostPayload({
+    guildId: "g-cfs",
+    number: 1,
+    topic: "Góp ý",
+    content: "Nội dung ẩn danh"
+  });
+  assert.equal(Boolean(post.flags & MessageFlags.IsComponentsV2), true);
+});
+
+test("welcomeService formats placeholders and builds Components V2 card", () => {
+  const fakeMember = {
+    id: "42",
+    displayName: "Yunki",
+    user: { username: "yunki", displayAvatarURL: () => "https://cdn.discordapp.com/embed/avatars/0.png" },
+    guild: { id: "g-w", name: "Community", memberCount: 150 }
+  };
+
+  assert.equal(formatWelcomeText("Hi {user} in {server} #{memberCount}", fakeMember), "Hi <@42> in Community #150");
+  const payload = buildWelcomePayload(fakeMember);
+  assert.equal(Boolean(payload.flags & MessageFlags.IsComponentsV2), true);
+});
+
+test("giveaway button row renders participant count and disabled state", () => {
+  const active = buildGiveawayButtonRow(5, false).toJSON();
+  assert.equal(active.components[0].label, "Tham gia (5)");
+  assert.equal(active.components[0].disabled, false);
+
+  const ended = buildGiveawayButtonRow(5, true).toJSON();
+  assert.equal(ended.components[0].disabled, true);
 });

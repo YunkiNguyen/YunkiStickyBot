@@ -75,3 +75,40 @@ export function setAutoPunishConfig(guildId, config) {
     }
   });
 }
+
+export function getWelcomeConfig(guildId) {
+  const settings = getGuildSettings(guildId);
+  const raw = settings.welcome;
+  if (!raw || typeof raw !== "object") {
+    return {
+      enabled: false,
+      channelId: null,
+      autoRoleId: null,
+      color: "#57F287",
+      title: "## 👋 CHÀO MỪNG THÀNH VIÊN MỚI!",
+      message:
+        "Chào mừng {user} đã gia nhập **{server}**!\n" +
+        "Bạn là thành viên thứ **#{memberCount}** của cộng đồng. Chúc bạn có những phút giây thật vui vẻ nhé!",
+      image: null
+    };
+  }
+
+  return {
+    enabled: Boolean(raw.enabled),
+    channelId: raw.channelId || null,
+    autoRoleId: raw.autoRoleId || null,
+    color: raw.color || "#57F287",
+    title: raw.title || "## 👋 CHÀO MỪNG THÀNH VIÊN MỚI!",
+    message:
+      raw.message ||
+      "Chào mừng {user} đã gia nhập **{server}**!\n" +
+        "Bạn là thành viên thứ **#{memberCount}** của cộng đồng. Chúc bạn có những phút giây thật vui vẻ nhé!",
+    image: raw.image || null
+  };
+}
+
+export function setWelcomeConfig(guildId, patch) {
+  const current = getWelcomeConfig(guildId);
+  const next = { ...current, ...patch };
+  return updateGuildSettings(guildId, { welcome: next });
+}
