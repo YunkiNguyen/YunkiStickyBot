@@ -8,3 +8,4 @@ data/*
 
 # Process lock - chỉ có ý nghĩa ở máy đang chạy
 .yunki-bot.lock
+package-lock.json
