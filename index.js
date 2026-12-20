@@ -51,6 +51,12 @@ import {
   handleConfessionButton,
   handleConfessionModal
 } from "./handlers/confessionHandler.js";
+import { handleTicketButton } from "./handlers/ticketHandler.js";
+import {
+  handleSuggestButton,
+  handleSuggestModal
+} from "./handlers/suggestHandler.js";
+import { handleAfkMessageCreate } from "./utils/afkStore.js";
 import { handleGuildMemberWelcome } from "./utils/welcomeService.js";
 import { handleHelpSelect } from "./commands/utility/help.js";
 
@@ -500,6 +506,9 @@ function registerClientEvents(targetClient) {
     } catch (error) {
       console.error("STICKY MESSAGE CREATE ERROR:", error);
     }
+    handleAfkMessageCreate(message, targetClient).catch((error) => {
+      console.error("AFK MESSAGE CREATE ERROR:", error);
+    });
   });
 
   targetClient.on(Events.MessageDelete, (message) => {
@@ -536,6 +545,8 @@ function registerClientEvents(targetClient) {
     if (interaction.isButton()) {
       try {
         if (await handleGiveawayButton(interaction)) return;
+        if (await handleTicketButton(interaction)) return;
+        if (await handleSuggestButton(interaction)) return;
         if (await handleConfessionButton(interaction)) return;
         await handleMessageStudioButton(interaction);
       } catch (error) {
@@ -546,6 +557,7 @@ function registerClientEvents(targetClient) {
 
     if (interaction.isModalSubmit()) {
       try {
+        if (await handleSuggestModal(interaction, targetClient)) return;
         if (await handleConfessionModal(interaction, targetClient)) return;
         await handleMessageStudioModal(interaction, targetClient);
       } catch (error) {

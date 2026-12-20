@@ -292,11 +292,12 @@ export default {
         .addStringOption(option =>
           option
             .setName("type")
-            .setDescription("Loại nút: link (mở URL), info (hiện thông tin riêng), role (tự nhận/gỡ Role)")
+            .setDescription("Loại nút: link, info (hiện thông tin), role (Self-Role), hoặc ticket (mở Ticket)")
             .addChoices(
               { name: "Link URL (mở liên kết)", value: "link" },
               { name: "Thông tin tương tác (hiện tin nhắn riêng)", value: "info" },
-              { name: "Tự nhận / gỡ Role (Self-Role)", value: "role" }
+              { name: "Tự nhận / gỡ Role (Self-Role)", value: "role" },
+              { name: "Mở Ticket Hỗ Trợ", value: "ticket" }
             )
             .setRequired(true)
         )
@@ -733,6 +734,35 @@ export default {
         return interaction.editReply({
           content:
             `✅ Đã thêm nút Self-Role **${label}** (${role}) vào Panel \`${saved.id}\`.` +
+            (syncResult.synced ? "\n🔄 Tin nhắn đang đăng đã được cập nhật." : "")
+        });
+      }
+
+      if (type === "ticket") {
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+        const buttonId = `ticket_${Date.now().toString(36)}`;
+        const updated = {
+          ...panel,
+          buttons: [
+            ...existingButtons,
+            {
+              type: "ticket",
+              id: buttonId,
+              label,
+              style: style || "success",
+              emoji: emoji || "🎫"
+            }
+          ]
+        };
+
+        const saved = savePanel(interaction.guildId, panel.id, updated);
+        const syncResult = await syncPostedPanel(client, saved);
+
+        return interaction.editReply({
+          content:
+            `✅ Đã thêm nút **Mở Ticket (${label})** vào Panel \`${saved.id}\`.\n` +
+            "⚠️ Đảm bảo bạn đã chạy `/ticket setup` để bật hệ thống Ticket." +
             (syncResult.synced ? "\n🔄 Tin nhắn đang đăng đã được cập nhật." : "")
         });
       }

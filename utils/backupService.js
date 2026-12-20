@@ -15,7 +15,11 @@ export const ALLOWED_BACKUP_FILES = new Set([
   "panels.json",
   "stickies.json",
   "schedules.json",
-  "guildSettings.json"
+  "guildSettings.json",
+  "confessions.json",
+  "tickets.json",
+  "suggestions.json",
+  "afk.json"
 ]);
 
 let startupTimer = null;

@@ -193,7 +193,11 @@ function buildButtonRow(buttons, guildId, panelId) {
       const style = BUTTON_STYLES[styleKey] ?? ButtonStyle.Secondary;
       builder
         .setStyle(style)
-        .setCustomId(`yunki:panel:btn:${guildId || "0"}:${panelId || "quick"}:${btnId}`);
+        .setCustomId(
+          btn.type === "ticket"
+            ? `yunki:panel:ticket:${guildId || "0"}:${btnId}`
+            : `yunki:panel:btn:${guildId || "0"}:${panelId || "quick"}:${btnId}`
+        );
     }
 
     row.addComponents(builder);

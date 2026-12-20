@@ -14,6 +14,10 @@ const confessionStore = await import("../utils/confessionStore.js");
 const { buildConfessionPostPayload } = await import("../handlers/confessionHandler.js");
 const { buildWelcomePayload, formatWelcomeText } = await import("../utils/welcomeService.js");
 const { buildGiveawayButtonRow } = await import("../utils/giveawayService.js");
+const ticketStore = await import("../utils/ticketStore.js");
+const suggestStore = await import("../utils/suggestStore.js");
+const { buildSuggestionPayload } = await import("../handlers/suggestHandler.js");
+const afkStore = await import("../utils/afkStore.js");
 const { writeJsonObject, readJsonObject, dataFile } = await import("../utils/jsonStore.js");
 const { buildContainerPayload } = await import("../utils/componentsV2.js");
 const { buildHelpPayload, HELP_CATEGORIES } = await import("../commands/utility/help.js");
@@ -161,4 +165,56 @@ test("giveaway button row renders participant count and disabled state", () => {
 
   const ended = buildGiveawayButtonRow(5, true).toJSON();
   assert.equal(ended.components[0].disabled, true);
+});
+
+test("ticketStore registers and removes open tickets", () => {
+  ticketStore.setTicketConfig("g-tk", { enabled: true });
+  const t = ticketStore.registerOpenTicket("g-tk", { channelId: "c-1", ownerId: "u-1" });
+  assert.equal(t.number, 1);
+  assert.equal(ticketStore.getUserOpenTicket("g-tk", "u-1").channelId, "c-1");
+
+  const removed = ticketStore.removeOpenTicket("g-tk", "c-1");
+  assert.equal(removed.ownerId, "u-1");
+  assert.equal(ticketStore.getUserOpenTicket("g-tk", "u-1"), null);
+});
+
+test("suggestStore handles voting, switching sides, and approval status", () => {
+  suggestStore.setSuggestConfig("g-sg", { enabled: true, channelId: "c-sg" });
+  const entry = suggestStore.addSuggestionEntry("g-sg", {
+    authorId: "u-1",
+    messageId: "m-1",
+    title: "Thêm event cuối tuần",
+    content: "Tổ chức mini game tối thứ 7"
+  });
+  assert.equal(entry.number, 1);
+
+  const v1 = suggestStore.voteSuggestion("g-sg", 1, "u-2", "up");
+  assert.deepEqual({ up: v1.upCount, down: v1.downCount }, { up: 1, down: 0 });
+
+  const v2 = suggestStore.voteSuggestion("g-sg", 1, "u-2", "down");
+  assert.deepEqual({ up: v2.upCount, down: v2.downCount }, { up: 0, down: 1 });
+
+  const approved = suggestStore.setSuggestionStatus("g-sg", 1, "approved", "mod-1");
+  assert.equal(approved.status, "approved");
+
+  const payload = buildSuggestionPayload({
+    guildId: "g-sg",
+    number: 1,
+    authorId: "u-1",
+    title: entry.title,
+    content: entry.content,
+    status: "approved",
+    upCount: 0,
+    downCount: 1,
+    reviewedBy: "mod-1"
+  });
+  assert.equal(Boolean(payload.flags & MessageFlags.IsComponentsV2), true);
+});
+
+test("afkStore sets and clears AFK status per guild/user", () => {
+  afkStore.setAfk("g-afk", "u-1", "Đi ăn cơm");
+  assert.equal(afkStore.getAfk("g-afk", "u-1").reason, "Đi ăn cơm");
+  const cleared = afkStore.clearAfk("g-afk", "u-1");
+  assert.equal(cleared.reason, "Đi ăn cơm");
+  assert.equal(afkStore.getAfk("g-afk", "u-1"), null);
 });

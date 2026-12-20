@@ -16,15 +16,15 @@ export const HELP_CATEGORIES = {
   overview: {
     id: "overview",
     label: "📚 Tổng quan tất cả lệnh",
-    description: "Xem tóm tắt toàn bộ 31 lệnh của Yunki Bot",
+    description: "Xem tóm tắt toàn bộ 35 lệnh của Yunki Bot",
     emoji: "📚",
     title: "## 📚 YUNKI BOT — BẢNG HƯỚNG DẪN LỆNH",
     body:
       "Chọn một nhóm bên dưới để xem **công dụng chi tiết từng lệnh & lệnh con**.\n\n" +
-      "🖼️ **Tin nhắn, Panel & Confession:** `/msg` `/panel` `/sticky` `/schedule` `/confession`\n" +
+      "🖼️ **Tin nhắn, Panel & Cộng đồng:** `/msg` `/panel` `/sticky` `/schedule` `/confession` `/suggest` `/ticket`\n" +
       "🛡️ **Moderation & Log:** `/ban` `/unban` `/kick` `/timeout` `/untimeout` `/warn` `/unwarn` `/warnings` `/clear` `/lock` `/unlock` `/slowmode` `/modlog` `/autopunish`\n" +
       "🎉 **Giveaway & Voice:** `/giveaway` `/join` `/leave`\n" +
-      "🔧 **Tiện ích & Hệ thống:** `/welcome` `/ping` `/status` `/config` `/userinfo` `/serverinfo` `/help` `/backup` `/shutdown`"
+      "🔧 **Tiện ích & Hệ thống:** `/welcome` `/afk` `/avatar` `/ping` `/status` `/config` `/userinfo` `/serverinfo` `/help` `/backup` `/shutdown`"
   },
 
   messages: {
@@ -42,14 +42,17 @@ export const HELP_CATEGORIES = {
       "**`/panel`** — Tạo Panel tương tác (Dropdown Menu, Self-Role, Thông báo)\n" +
       "• `create` / `edit-text` / `style`: Tạo và chỉnh giao diện Panel.\n" +
       "• `option-add` / `option-remove`: Thêm/xóa mục trong Dropdown Menu (mỗi mục có bảng thông tin riêng khi chọn).\n" +
-      "• `button-add` / `button-clear`: Thêm nút **Link URL**, nút **Thông tin**, hoặc nút **Self-Role** (tự nhận/gỡ Role).\n" +
+      "• `button-add` / `button-clear`: Thêm nút **Link URL**, nút **Thông tin**, **Self-Role** hoặc **Mở Ticket**.\n" +
       "• `preview` / `send` / `list` / `export` / `delete`: Xem thử, đăng kênh, liệt kê, xuất JSON hoặc xóa Panel.\n\n" +
       "**`/sticky`** — Ghim tin nhắn luôn nằm cuối kênh (tự khôi phục nếu bị xóa)\n" +
       "• `set` / `pause` / `remove` / `list`: Bật (dùng Panel hoặc soạn mới), tạm dừng, tắt hoặc xem danh sách Sticky.\n\n" +
       "**`/schedule`** — Hẹn giờ tự động đăng thông báo\n" +
       "• `create` / `list` / `cancel`: Lên lịch gửi Panel/tin nhắn sau `30s`–`90d`, xem hoặc hủy lịch.\n\n" +
       "**`/confession`** — Hòm thư Confession & Góp ý ẩn danh\n" +
-      "• `setup` / `panel` / `send` / `status` / `off`: Cài kênh đăng & kênh log Staff, đăng nút gửi bài ẩn danh (có thả tim ❤️ & tự mở Thread)."
+      "• `setup` / `panel` / `send` / `status` / `off`: Đăng nút gửi bài ẩn danh (có thả tim ❤️ & tự mở Thread).\n\n" +
+      "**`/suggest`** & **`/ticket`** — Bình chọn góp ý & Hỗ trợ riêng\n" +
+      "• `/suggest setup | send | status | off`: Gửi đề xuất có nút 👍/👎 và duyệt/từ chối.\n" +
+      "• `/ticket setup | panel | add | remove | close | status | off`: Mở kênh hỗ trợ riêng cho thành viên."
   },
 
   moderation: {
@@ -90,13 +93,15 @@ export const HELP_CATEGORIES = {
   utility: {
     id: "utility",
     label: "🔧 Tiện ích & Hệ thống",
-    description: "Chi tiết /welcome, /ping, /status, /config, /userinfo, /serverinfo, /backup, /shutdown",
+    description: "Chi tiết /welcome, /afk, /avatar, /ping, /status, /backup, /shutdown",
     emoji: "🔧",
     title: "## 🔧 TIỆN ÍCH & HỆ THỐNG",
     body:
       "**Dành cho mọi thành viên:**\n" +
       "• `/help` — Mở bảng hướng dẫn công dụng đầy đủ các lệnh.\n" +
       "• `/welcome set | test | off | status` — Chào mừng thành viên mới (Components V2) & tự gắn Auto-Role.\n" +
+      "• `/afk [reason]` — Báo bận; tự nhắc khi có người tag và tự tắt khi bạn nhắn lại.\n" +
+      "• `/avatar [user]` — Xem và tải ảnh đại diện cỡ lớn.\n" +
       "• `/ping` / `/status` / `/config` — Kiểm tra độ trễ, uptime, RAM và cấu hình bot.\n" +
       "• `/userinfo` — Xem thông tin tài khoản, ngày vào server và các Role của thành viên.\n" +
       "• `/serverinfo` — Xem thông tin tổng quan server (Owner, Members, Channels, Roles, Emojis).\n\n" +
@@ -122,8 +127,8 @@ export const HELP_CATEGORIES = {
       "`/giveaway start prize:Nitro duration:1d winners:1 required_role:@Member`\n\n" +
       "**5. Sticky, Mod-Log & Auto-Punish:**\n" +
       "`/sticky set` (ghim cuối kênh, tự gửi lại nếu bị xóa) • `/modlog set channel:#mod-log` • `/autopunish preset`.\n\n" +
-      "**6. Auto-Backup dữ liệu (Owner):**\n" +
-      "`/backup auto enabled:True interval:24h channel:#backup`"
+      "**6. Ticket, Góp ý & Auto-Backup:**\n" +
+      "`/ticket setup` → `/ticket panel` • `/suggest setup channel:#gop-y` • `/backup auto enabled:True interval:24h`"
   }
 };
 
@@ -155,7 +160,7 @@ export function buildHelpPayload(categoryId = "overview", { ephemeral = true } =
       new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small)
     )
     .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(`-# ${brandFooter()} • Tổng cộng 31 lệnh`)
+      new TextDisplayBuilder().setContent(`-# ${brandFooter()} • Tổng cộng 35 lệnh`)
     )
     .addActionRowComponents(new ActionRowBuilder().addComponents(menu));
 
