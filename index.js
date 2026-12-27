@@ -41,6 +41,7 @@ import {
   startAutoBackupLoop,
   stopAutoBackupLoop
 } from "./utils/backupService.js";
+import { attachConsoleCommandHandler } from "./utils/consoleCommands.js";
 import config from "./config.js";
 import {
   handleMessageStudioButton,
@@ -207,6 +208,7 @@ if (!process.env.DATA_DIR && process.env.REPL_ID) {
 
 let discordReady = false;
 let shuttingDown = false;
+let consoleRl = null;
 
 process.on("unhandledRejection", (reason) => {
   console.error("UNHANDLED REJECTION:", reason);
@@ -226,6 +228,7 @@ function shutdownGracefully(signal) {
   clearStickyRuntime();
   clearAllScheduleTimers();
   stopAutoBackupLoop();
+  consoleRl?.close?.();
 
   const forceExitTimer = setTimeout(() => {
     releaseProcessLock();
@@ -615,6 +618,7 @@ async function startBot() {
     }
 
     registerClientEvents(client);
+    consoleRl = attachConsoleCommandHandler(() => client);
     console.log("LOGIN TO DISCORD...");
 
     try {
