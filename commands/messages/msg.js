@@ -164,6 +164,12 @@ export default {
         )
         .addStringOption(option =>
           option
+            .setName("image")
+            .setDescription("Hoặc dán URL ảnh / GIF trực tiếp (https://...)")
+            .setRequired(false)
+        )
+        .addStringOption(option =>
+          option
             .setName("reply_to")
             .setDescription("ID tin nhắn muốn trả lời (tùy chọn)")
             .setRequired(false)
@@ -387,6 +393,7 @@ export default {
 
       const contentOpt = interaction.options.getString("content");
       const imageFileOpt = interaction.options.getAttachment("image_file");
+      const imageUrlOpt = interaction.options.getString("image")?.trim() || null;
       const replyToId = interaction.options.getString("reply_to")?.trim() || null;
       const allowPing = interaction.options.getBoolean("ping") ?? false;
 
@@ -400,6 +407,9 @@ export default {
       let imageAttachment = null;
       try {
         imageAttachment = parseImageAttachment(imageFileOpt);
+        if (imageUrlOpt && !isValidMediaUrl(imageUrlOpt)) {
+          throw new Error("URL `image` phải bắt đầu bằng `https://` hoặc `http://`.");
+        }
         if (replyToId && !isValidMessageId(replyToId)) {
           throw new Error("`reply_to` phải là Message ID hợp lệ.");
         }
@@ -440,6 +450,7 @@ export default {
 
           const payload = buildPlainTextPayload({
             content: normalizedContent,
+            imageUrl: imageUrlOpt,
             attachment: resolvedAttachment,
             replyToId,
             allowPing
@@ -458,6 +469,7 @@ export default {
       const token = createModalSession(interaction.user.id, {
         channelId: channel.id,
         allowPing,
+        imageUrl: imageUrlOpt,
         attachment: imageAttachment,
         replyToId
       });
@@ -465,7 +477,7 @@ export default {
       const modal = buildPlainTextModal({
         customId: `yunki:modal:text:${token}`,
         modalTitle: `Gửi văn bản -> #${channel.name}`.slice(0, 45),
-        contentRequired: !imageAttachment
+        contentRequired: !imageAttachment && !imageUrlOpt
       });
 
       return interaction.showModal(modal);

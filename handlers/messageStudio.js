@@ -169,16 +169,22 @@ export function buildPlainTextModal({
 
 export function buildPlainTextPayload({
   content = "",
+  imageUrl = null,
   attachment = null,
   replyToId = null,
   allowPing = false
 }) {
-  const text = String(content ?? "");
+  const baseText = String(content ?? "");
+  const link = imageUrl ? String(imageUrl).trim() : "";
+  const text = link
+    ? (baseText.trim() ? `${baseText}\n${link}` : link)
+    : baseText;
+
   if (!text.trim() && !attachment) {
-    throw new Error("Cần nhập nội dung tin nhắn hoặc đính kèm ảnh.");
+    throw new Error("Cần nhập nội dung tin nhắn, link ảnh hoặc đính kèm ảnh.");
   }
   if (text.length > 2000) {
-    throw new Error("Tin nhắn văn bản thường tối đa 2000 ký tự.");
+    throw new Error("Tin nhắn văn bản thường (kèm link ảnh) tối đa 2000 ký tự.");
   }
 
   const payload = {
@@ -479,6 +485,7 @@ export async function handleMessageStudioModal(interaction, client) {
 
       const payload = buildPlainTextPayload({
         content,
+        imageUrl: session.imageUrl || null,
         attachment: resolvedAttachment,
         replyToId: session.replyToId,
         allowPing: Boolean(session.allowPing)
