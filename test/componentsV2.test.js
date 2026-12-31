@@ -18,6 +18,7 @@ const { readJsonObject, writeJsonObject, dataFile, clearJsonCache } = await impo
   "../utils/jsonStore.js"
 );
 const { getMessagePreset, MESSAGE_PRESETS } = await import("../utils/messagePresets.js");
+const { buildPlainTextPayload } = await import("../handlers/messageStudio.js");
 const panelStore = await import("../utils/panelStore.js");
 const stickyStore = await import("../utils/stickyStore.js");
 
@@ -175,4 +176,29 @@ test("built-in message presets build valid Components V2 payloads", () => {
     assert.equal(Boolean(payload.flags & MessageFlags.IsComponentsV2), true);
   }
   assert.equal(getMessagePreset("missing"), null);
+});
+
+test("buildPlainTextPayload supports text, attachments, replyToId, and allowPing", () => {
+  assert.throws(() => buildPlainTextPayload({ content: "   " }));
+  assert.throws(() => buildPlainTextPayload({ content: "a".repeat(2001) }));
+
+  const basic = buildPlainTextPayload({ content: "Chúc mừng năm mới!" });
+  assert.equal(basic.content, "Chúc mừng năm mới!");
+  assert.deepEqual(basic.allowedMentions, { parse: [] });
+  assert.equal(basic.files, undefined);
+  assert.equal(basic.reply, undefined);
+
+  const full = buildPlainTextPayload({
+    content: "Ping @everyone",
+    attachment: { url: "https://example.com/a.gif", name: "a.gif" },
+    replyToId: "123456789012345678",
+    allowPing: true
+  });
+  assert.equal(full.content, "Ping @everyone");
+  assert.deepEqual(full.allowedMentions, { parse: ["everyone", "users", "roles"] });
+  assert.equal(full.files.length, 1);
+  assert.deepEqual(full.reply, {
+    messageReference: "123456789012345678",
+    failIfNotExists: false
+  });
 });

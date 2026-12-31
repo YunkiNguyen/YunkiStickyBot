@@ -17,6 +17,8 @@ import { getMessagePreset, MESSAGE_PRESETS } from "../../utils/messagePresets.js
 import { savePanel } from "../../utils/panelStore.js";
 import { isValidMessageId } from "../../utils/giveawayStore.js";
 import {
+  buildPlainTextModal,
+  buildPlainTextPayload,
   buildTextContentModal,
   checkChannelSendPermissions,
   checkPingPermissions,
@@ -138,6 +140,44 @@ export default {
 
     .addSubcommand(sub =>
       sub
+        .setName("text")
+        .setDescription("Gửi tin nhắn văn bản thường (nhập trực tiếp hoặc mở hộp soạn, không cần JSON).")
+        .addStringOption(option =>
+          option
+            .setName("content")
+            .setDescription("Nội dung tin nhắn (bỏ trống để mở hộp soạn nhiều dòng; dùng \\n để xuống dòng)")
+            .setMaxLength(2000)
+            .setRequired(false)
+        )
+        .addChannelOption(option =>
+          option
+            .setName("channel")
+            .setDescription("Kênh gửi tin nhắn (mặc định là kênh hiện tại)")
+            .addChannelTypes(...TEXT_CHANNEL_TYPES)
+            .setRequired(false)
+        )
+        .addAttachmentOption(option =>
+          option
+            .setName("image_file")
+            .setDescription("Đính kèm thêm ảnh / GIF (tùy chọn)")
+            .setRequired(false)
+        )
+        .addStringOption(option =>
+          option
+            .setName("reply_to")
+            .setDescription("ID tin nhắn muốn trả lời (tùy chọn)")
+            .setRequired(false)
+        )
+        .addBooleanOption(option =>
+          option
+            .setName("ping")
+            .setDescription("Cho phép @everyone / @here / @Role nổ chuông thật (mặc định: Không)")
+            .setRequired(false)
+        )
+    )
+
+    .addSubcommand(sub =>
+      sub
         .setName("edit")
         .setDescription("Sửa tin nhắn Components V2 đã gửi của bot.")
         .addStringOption(option =>
@@ -217,6 +257,44 @@ export default {
           option
             .setName("message_id")
             .setDescription("Nếu muốn SỬA tin nhắn bot có sẵn thì điền ID ở đây")
+            .setRequired(false)
+        )
+        .addBooleanOption(option =>
+          option
+            .setName("ping")
+            .setDescription("Cho phép @everyone / @here / @Role nổ chuông thật (mặc định: Không)")
+            .setRequired(false)
+        )
+    )
+
+    .addSubcommand(sub =>
+      sub
+        .setName("text")
+        .setDescription("Gửi tin nhắn văn bản thường (nhập trực tiếp hoặc mở hộp soạn, không cần JSON).")
+        .addStringOption(option =>
+          option
+            .setName("content")
+            .setDescription("Nội dung tin nhắn (bỏ trống để mở hộp soạn nhiều dòng; dùng \\n để xuống dòng)")
+            .setMaxLength(2000)
+            .setRequired(false)
+        )
+        .addChannelOption(option =>
+          option
+            .setName("channel")
+            .setDescription("Kênh gửi tin nhắn (mặc định là kênh hiện tại)")
+            .addChannelTypes(...TEXT_CHANNEL_TYPES)
+            .setRequired(false)
+        )
+        .addAttachmentOption(option =>
+          option
+            .setName("image_file")
+            .setDescription("Đính kèm thêm ảnh / GIF (tùy chọn)")
+            .setRequired(false)
+        )
+        .addStringOption(option =>
+          option
+            .setName("reply_to")
+            .setDescription("ID tin nhắn muốn trả lời (tùy chọn)")
             .setRequired(false)
         )
         .addBooleanOption(option =>
@@ -337,6 +415,84 @@ export default {
     }
 
     const sub = interaction.options.getSubcommand();
+
+    if (sub === "text") {
+      const channel = interaction.options.getChannel("channel") || interaction.channel;
+      const permError = checkChannelSendPermissions(channel, interaction.guild.members.me);
+      if (permError) {
+        return interaction.reply({ content: permError, flags: MessageFlags.Ephemeral });
+      }
+
+      const contentOpt = interaction.options.getString("content");
+      const imageFileOpt = interaction.options.getAttachment("image_file");
+      const replyToId = interaction.options.getString("reply_to")?.trim() || null;
+      const allowPing = interaction.options.getBoolean("ping") ?? false;
+
+      if (allowPing) {
+        const pingError = checkPingPermissions(interaction, channel);
+        if (pingError) {
+          return interaction.reply({ content: pingError, flags: MessageFlags.Ephemeral });
+        }
+      }
+
+      let imageAttachment = null;
+      try {
+        imageAttachment = parseImageAttachment(imageFileOpt);
+        if (replyToId && !isValidMessageId(replyToId)) {
+          throw new Error("`reply_to` phải là Message ID hợp lệ.");
+        }
+      } catch (error) {
+        return interaction.reply({
+          content: `❌ ${error.message}`,
+          flags: MessageFlags.Ephemeral
+        });
+      }
+
+      if (contentOpt !== null) {
+        const normalizedContent = contentOpt.replaceAll("\\n", "\n");
+        let payload;
+        try {
+          payload = buildPlainTextPayload({
+            content: normalizedContent,
+            attachment: imageAttachment,
+            replyToId,
+            allowPing
+          });
+        } catch (error) {
+          return interaction.reply({
+            content: `❌ ${error.message}`,
+            flags: MessageFlags.Ephemeral
+          });
+        }
+
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+        try {
+          const sent = await channel.send(payload);
+          return interaction.editReply({
+            content: `✅ Đã gửi tin nhắn văn bản tại ${channel}.\n🔗 ${sent.url}`
+          });
+        } catch (error) {
+          return interaction.editReply({
+            content: `❌ Không thể gửi tin nhắn: ${error.message}`
+          });
+        }
+      }
+
+      const token = createModalSession(interaction.user.id, {
+        channelId: channel.id,
+        allowPing,
+        attachment: imageAttachment,
+        replyToId
+      });
+
+      const modal = buildPlainTextModal({
+        customId: `yunki:modal:text:${token}`,
+        modalTitle: `Gửi văn bản -> #${channel.name}`.slice(0, 45),
+        contentRequired: !imageAttachment
+      });
+
+      return interaction.showModal(modal);
+    }
 
     if (sub === "send") {
       const channel = interaction.options.getChannel("channel") || interaction.channel;

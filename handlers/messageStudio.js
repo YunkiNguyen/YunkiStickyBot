@@ -146,6 +146,69 @@ export function buildTextContentModal({
   return modal;
 }
 
+export function buildPlainTextModal({
+  customId,
+  modalTitle = "Gửi tin nhắn văn bản",
+  contentRequired = true
+}) {
+  const modal = new ModalBuilder()
+    .setCustomId(customId)
+    .setTitle(String(modalTitle).slice(0, 45));
+
+  const contentInput = new TextInputBuilder()
+    .setCustomId("content")
+    .setLabel("Nội dung tin nhắn (hỗ trợ Markdown & xuống dòng)")
+    .setStyle(TextInputStyle.Paragraph)
+    .setMaxLength(2000)
+    .setRequired(contentRequired)
+    .setPlaceholder("Nhập nội dung tin nhắn thường của bot...");
+
+  modal.addComponents(new ActionRowBuilder().addComponents(contentInput));
+  return modal;
+}
+
+export function buildPlainTextPayload({
+  content = "",
+  attachment = null,
+  replyToId = null,
+  allowPing = false
+}) {
+  const text = String(content ?? "");
+  if (!text.trim() && !attachment) {
+    throw new Error("Cần nhập nội dung tin nhắn hoặc đính kèm ảnh.");
+  }
+  if (text.length > 2000) {
+    throw new Error("Tin nhắn văn bản thường tối đa 2000 ký tự.");
+  }
+
+  const payload = {
+    allowedMentions: allowPing
+      ? { parse: ["everyone", "users", "roles"] }
+      : { parse: [] }
+  };
+
+  if (text) {
+    payload.content = text;
+  }
+
+  if (attachment) {
+    payload.files = [
+      new AttachmentBuilder(attachment.url, {
+        name: attachment.name
+      })
+    ];
+  }
+
+  if (replyToId) {
+    payload.reply = {
+      messageReference: replyToId,
+      failIfNotExists: false
+    };
+  }
+
+  return payload;
+}
+
 export function buildResponseContentModal({
   customId,
   modalTitle = "Nội dung khi bấm vào mục",
@@ -387,6 +450,28 @@ export async function handleMessageStudioModal(interaction, client) {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
   try {
+    if (kind === "text") {
+      const content = interaction.fields.getTextInputValue("content");
+
+      const channel = await client.channels.fetch(session.channelId);
+      const permError = checkChannelSendPermissions(channel, interaction.guild.members.me);
+      if (permError) {
+        return interaction.editReply({ content: permError });
+      }
+
+      const payload = buildPlainTextPayload({
+        content,
+        attachment: session.attachment,
+        replyToId: session.replyToId,
+        allowPing: Boolean(session.allowPing)
+      });
+
+      const sent = await channel.send(payload);
+      return interaction.editReply({
+        content: `✅ Đã gửi tin nhắn văn bản tại ${channel}.\n🔗 ${sent.url}`
+      });
+    }
+
     if (kind === "quick") {
       const title = interaction.fields.getTextInputValue("title");
       const content = interaction.fields.getTextInputValue("content");
