@@ -176,8 +176,9 @@ export function buildPlainTextPayload({
 }) {
   const baseText = String(content ?? "");
   const link = imageUrl ? String(imageUrl).trim() : "";
-  const text = link
-    ? (baseText.trim() ? `${baseText}\n${link}` : link)
+  const hiddenLink = link ? `[\u200B](${link})` : "";
+  const text = hiddenLink
+    ? (baseText.trim() ? `${baseText} ${hiddenLink}` : hiddenLink)
     : baseText;
 
   if (!text.trim() && !attachment) {
