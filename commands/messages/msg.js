@@ -269,44 +269,6 @@ export default {
 
     .addSubcommand(sub =>
       sub
-        .setName("text")
-        .setDescription("Gửi tin nhắn văn bản thường (nhập trực tiếp hoặc mở hộp soạn, không cần JSON).")
-        .addStringOption(option =>
-          option
-            .setName("content")
-            .setDescription("Nội dung tin nhắn (bỏ trống để mở hộp soạn nhiều dòng; dùng \\n để xuống dòng)")
-            .setMaxLength(2000)
-            .setRequired(false)
-        )
-        .addChannelOption(option =>
-          option
-            .setName("channel")
-            .setDescription("Kênh gửi tin nhắn (mặc định là kênh hiện tại)")
-            .addChannelTypes(...TEXT_CHANNEL_TYPES)
-            .setRequired(false)
-        )
-        .addAttachmentOption(option =>
-          option
-            .setName("image_file")
-            .setDescription("Đính kèm thêm ảnh / GIF (tùy chọn)")
-            .setRequired(false)
-        )
-        .addStringOption(option =>
-          option
-            .setName("reply_to")
-            .setDescription("ID tin nhắn muốn trả lời (tùy chọn)")
-            .setRequired(false)
-        )
-        .addBooleanOption(option =>
-          option
-            .setName("ping")
-            .setDescription("Cho phép @everyone / @here / @Role nổ chuông thật (mặc định: Không)")
-            .setRequired(false)
-        )
-    )
-
-    .addSubcommand(sub =>
-      sub
         .setName("inspect")
         .setDescription("Xuất JSON của một tin nhắn bất kỳ trong kênh để tái sử dụng.")
         .addStringOption(option =>
