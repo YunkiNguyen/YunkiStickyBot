@@ -192,8 +192,9 @@ export function buildPlainTextPayload({
   }
 
   if (attachment) {
+    const fileSource = attachment.buffer || attachment.url;
     payload.files = [
-      new AttachmentBuilder(attachment.url, {
+      new AttachmentBuilder(fileSource, {
         name: attachment.name
       })
     ];
@@ -459,9 +460,26 @@ export async function handleMessageStudioModal(interaction, client) {
         return interaction.editReply({ content: permError });
       }
 
+      let resolvedAttachment = session.attachment;
+      if (resolvedAttachment?.url && !resolvedAttachment.buffer) {
+        const res = await fetch(resolvedAttachment.url);
+        if (!res.ok) {
+          return interaction.editReply({
+            content: `❌ Không tải được file đính kèm (HTTP ${res.status}). Hãy thử lại.`
+          });
+        }
+        const buf = Buffer.from(await res.arrayBuffer());
+        if (!buf.length) {
+          return interaction.editReply({
+            content: "❌ File đính kèm trống hoặc đã hết hạn. Hãy thử lại."
+          });
+        }
+        resolvedAttachment = { ...resolvedAttachment, buffer: buf };
+      }
+
       const payload = buildPlainTextPayload({
         content,
-        attachment: session.attachment,
+        attachment: resolvedAttachment,
         replyToId: session.replyToId,
         allowPing: Boolean(session.allowPing)
       });

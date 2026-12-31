@@ -410,25 +410,40 @@ export default {
         });
       }
 
-      if (contentOpt !== null) {
-        const normalizedContent = contentOpt.replaceAll("\\n", "\n");
-        let payload;
-        try {
-          payload = buildPlainTextPayload({
-            content: normalizedContent,
-            attachment: imageAttachment,
-            replyToId,
-            allowPing
-          });
-        } catch (error) {
+      if (imageAttachment) {
+        const me = interaction.guild?.members?.me;
+        const perms = me ? channel?.permissionsFor(me) : null;
+        if (!perms?.has(PermissionFlagsBits.AttachFiles)) {
           return interaction.reply({
-            content: `❌ ${error.message}`,
+            content: "❌ Bot thiếu quyền **Attach Files (Đính kèm tệp)** ở kênh đó.",
             flags: MessageFlags.Ephemeral
           });
         }
+      }
 
+      if (contentOpt !== null) {
+        const normalizedContent = contentOpt.replaceAll("\\n", "\n");
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
         try {
+          let resolvedAttachment = imageAttachment;
+          if (resolvedAttachment?.url && !resolvedAttachment.buffer) {
+            const res = await fetch(resolvedAttachment.url);
+            if (!res.ok) {
+              throw new Error(`Không tải được file đính kèm (HTTP ${res.status}).`);
+            }
+            const buf = Buffer.from(await res.arrayBuffer());
+            if (!buf.length) {
+              throw new Error("File đính kèm trống hoặc đã hết hạn.");
+            }
+            resolvedAttachment = { ...resolvedAttachment, buffer: buf };
+          }
+
+          const payload = buildPlainTextPayload({
+            content: normalizedContent,
+            attachment: resolvedAttachment,
+            replyToId,
+            allowPing
+          });
           const sent = await channel.send(payload);
           return interaction.editReply({
             content: `✅ Đã gửi tin nhắn văn bản tại ${channel}.\n🔗 ${sent.url}`
